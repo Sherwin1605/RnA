@@ -118,7 +118,7 @@ foreach ($zones as $zone) {
             <ul class="booking-summary__policy">
                 <li><i data-lucide="clock" aria-hidden="true"></i> Bàn thường không cần cọc.</li>
                 <li><i data-lucide="shield-check" aria-hidden="true"></i> Hệ thống kiểm tra trùng bàn khi gửi.</li>
-                <li><i data-lucide="sparkles" aria-hidden="true"></i> Cần gợi ý món? <a href="<?= url('/ai') ?>">Hỏi trợ lý AI</a>.</li>
+                <li><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Cần gợi ý món? <a href="<?= url('/ai') ?>">Hỏi trợ lý AI</a>.</li>
             </ul>
         </aside>
     </div>

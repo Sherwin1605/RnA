@@ -3,13 +3,26 @@ $stats = $stats ?? ['items' => 0, 'combos' => 0, 'categories' => 0];
 $featured = $featured ?? [];
 $combos = $combos ?? [];
 $segmentLabel = ['medium' => 'Tầm trung', 'premium' => 'Cao cấp', 'vip' => 'VIP'];
-$sections = [
-    ['home', 'Chào mừng'],
+$hasPersonal = !empty($personal) && !empty($me);
+$sections = [['home', 'Chào mừng']];
+if ($hasPersonal) {
+    $sections[] = ['for-you', 'Dành cho bạn'];
+}
+$sections = array_merge($sections, [
     ['story', 'Câu chuyện'],
     ['menu', 'Thực đơn'],
     ['combos', 'Combo'],
     ['ai', 'Tư vấn AI'],
-];
+]);
+// Số thứ tự hiển thị của từng phần (đổi khi có thêm phần "Dành cho bạn").
+$num = static function (string $id) use ($sections): string {
+    foreach ($sections as $i => [$sid]) {
+        if ($sid === $id) {
+            return sprintf('%02d', $i + 1);
+        }
+    }
+    return '';
+};
 ?>
 <nav class="home-pager" aria-label="Các phần của trang chủ">
     <?php foreach ($sections as $i => [$id, $label]): ?>
@@ -32,7 +45,7 @@ $sections = [
             và hỏi AI để chọn thực đơn vừa số khách, vừa ngân sách.
         </p>
         <form class="hero-ai-bar" data-hero-ai-form>
-            <span class="hero-ai-bar__icon" aria-hidden="true"><i data-lucide="sparkles"></i></span>
+            <span class="hero-ai-bar__icon" aria-hidden="true"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"></span>
             <label class="visually-hidden" for="heroAiInput">Hỏi Trợ lý AI hoặc đặt bàn ngay</label>
             <input id="heroAiInput" type="text" placeholder="Hỏi AI: Đặt tiệc 8 người tối thứ 7, tư vấn món không cay hay xuất mã VietQR…" autocomplete="off">
             <button class="btn-ra btn-ra--saffron" type="submit">Hỏi AI ngay <i data-lucide="arrow-right" aria-hidden="true"></i></button>
@@ -40,7 +53,7 @@ $sections = [
         <div class="actions-ra">
             <a class="btn-ra btn-ra--on-image" href="<?= url('/menu') ?>">Xem thực đơn <i data-lucide="arrow-right" aria-hidden="true"></i></a>
             <a class="btn-ra btn-ra--outline-light" href="<?= url('/bookings/create') ?>">Đặt bàn/tiệc</a>
-            <a class="btn-ra btn-ra--outline-light" href="<?= url('/ai') ?>"><i data-lucide="sparkles" aria-hidden="true"></i> Mở Trợ lý AI</a>
+            <a class="btn-ra btn-ra--outline-light" href="<?= url('/ai') ?>"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Mở Trợ lý AI</a>
         </div>
     </div>
     <a class="home-hero__cue" href="#story">
@@ -49,6 +62,15 @@ $sections = [
     </a>
 </section>
 
+<?php if ($hasPersonal): ?>
+<section class="home-section home-for-you" id="for-you" data-section>
+    <div class="container-ra">
+        <span class="kicker"><span class="kicker-index"><?= $num('for-you') ?></span>Dành riêng cho bạn</span>
+        <?php $forYouVariant = 'home'; require __DIR__ . '/../partials/for-you.php'; ?>
+    </div>
+</section>
+<?php endif; ?>
+
 <section class="home-section home-split" id="story" data-section>
     <div class="container-ra home-split__grid">
         <div class="home-split__media home-split__media--stack">
@@ -56,7 +78,7 @@ $sections = [
             <img class="home-split__img-float" src="<?= asset('images/pages/booking.webp') ?>" onerror="this.onerror=null;this.src='<?= asset('images/booking.jpg') ?>'" alt="" width="600" height="600" loading="lazy">
         </div>
         <div class="home-split__copy">
-            <span class="kicker"><span class="kicker-index">02</span>Câu chuyện R&amp;A</span>
+            <span class="kicker"><span class="kicker-index"><?= $num('story') ?></span>Câu chuyện R&amp;A</span>
             <h2 class="section-title">Giữ vị quen,<br>làm kỹ từng món.</h2>
             <p class="section-lead">
                 R&amp;A giữ lại hương vị quen thuộc của bữa cơm Việt: nồi nước dùng ninh lâu, bún phở đậm đà,
@@ -76,7 +98,7 @@ $sections = [
     <div class="container-ra">
         <div class="home-head">
             <div>
-                <span class="kicker"><span class="kicker-index">03</span>Thực đơn</span>
+                <span class="kicker"><span class="kicker-index"><?= $num('menu') ?></span>Thực đơn</span>
                 <h2 class="section-title"><?= (int) $stats['items'] ?> món, chọn theo khẩu vị.</h2>
             </div>
             <a class="btn-ra btn-ra--outline" href="<?= url('/menu') ?>">Xem tất cả món <i data-lucide="arrow-right" aria-hidden="true"></i></a>
@@ -93,7 +115,7 @@ $sections = [
     <div class="container-ra">
         <div class="home-head">
             <div>
-                <span class="kicker kicker--light"><span class="kicker-index">04</span>Combo bàn &amp; tiệc</span>
+                <span class="kicker kicker--light"><span class="kicker-index"><?= $num('combos') ?></span>Combo bàn &amp; tiệc</span>
                 <h2 class="section-title"><?= (int) $stats['combos'] ?> combo cho mọi dịp.</h2>
                 <p class="section-lead">Từ bữa cơm 3–4 người đến bàn tiệc 12 khách: món đã chọn sẵn, giá rõ, đặt bàn kèm combo trong một bước.</p>
             </div>
@@ -118,14 +140,14 @@ $sections = [
 <section class="home-section home-ai" id="ai" data-section>
     <div class="container-ra home-split__grid">
         <div class="home-split__copy">
-            <span class="kicker"><span class="kicker-index">05</span>Trợ lý đặt bàn &amp; tư vấn ẩm thực</span>
+            <span class="kicker"><span class="kicker-index"><?= $num('ai') ?></span>Trợ lý đặt bàn &amp; tư vấn ẩm thực</span>
             <h2 class="section-title">Chọn món, giữ bàn &amp; VietQR<br>ngay trong một khung chat.</h2>
             <p class="section-lead">
                 Gợi ý thực đơn theo số khách, ngân sách và lưu ý dị ứng; kiểm tra bàn trống theo thời gian thực,
                 báo giá cọc minh bạch và hỗ trợ giữ bàn nhanh qua mã VietQR.
             </p>
             <div class="actions-ra">
-                <button class="btn-ra" type="button" data-ai-open-drawer><i data-lucide="sparkles" aria-hidden="true"></i> Trò chuyện ngay</button>
+                <button class="btn-ra" type="button" data-ai-open-drawer><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Trò chuyện ngay</button>
                 <a class="btn-ra btn-ra--accent" href="<?= url('/ai') ?>"><i data-lucide="maximize-2" aria-hidden="true"></i> Mở toàn màn hình</a>
             </div>
         </div>
