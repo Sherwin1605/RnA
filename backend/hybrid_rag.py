@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import re
 import threading
 import time
@@ -128,46 +129,52 @@ def bm25_rank(
 # Embedding helper with fallback & LRU query cache
 # ---------------------------------------------------------------------------
 
+def _llm_budget() -> float:
+    """Seconds the KB sync may spend on LLM contextual headers (KB_SYNC_LLM_BUDGET)."""
+    try:
+        return max(0.0, float(os.getenv("KB_SYNC_LLM_BUDGET", "20").strip() or 20))
+    except ValueError:
+        return 20.0
+
+
 def _embed_texts_with_fallback(
     texts: list[str],
     is_query: bool = False,
     timeout: float = 35.0,
-    batch_size: int | None = None,
 ) -> tuple[list[list[float]], str]:
-    """Embed texts with EMBEDDING_MODEL (voyage-4-lite), retrying 429s and trying
+    """Embed all texts with EMBEDDING_MODEL (voyage-4-lite), trying
     EMBEDDING_FALLBACK_MODEL (if set) when the main model is unavailable."""
+    vectors, model, error = _embed_documents_partial(texts, timeout, kind="query" if is_query else "document")
+    if error is not None or len(vectors) != len(texts):
+        raise rag.EmbeddingError(error or "embedding incomplete")
+    return vectors, model
+
+
+def _embed_documents_partial(
+    texts: list[str], timeout: float, kind: str = "document"
+) -> tuple[list[list[float]], str, str | None]:
+    """Embed as many texts as the rate limit allows, in token-capped batches.
+
+    Returns (vectors for a prefix of ``texts``, model, error or None).  Under
+    Voyage's free tier (3 requests/min, 10K tokens/min) one KB sync usually gets
+    one batch through; the rest stays without vectors and is embedded by the next
+    sync, so no request is wasted on waiting and nothing already embedded is lost.
+    """
+    model = rag.embedding_model()
     if not texts:
-        return [], rag.embedding_model()
-    kind = "query" if is_query else "document"
-    errors: list[str] = []
+        return [], model, None
     models = rag._models()
     if not models:
-        raise rag.EmbeddingError(f"missing API key for {rag.embedding_model()}")
+        return [], model, f"missing API key for {model}"
+    errors: list[str] = []
     for model in models:
-        # Voyage free tier without a card is 3 requests/min, so send large batches.
-        size = batch_size or (128 if rag.provider(model) == "voyage" else 15)
-        vectors: list[list[float]] = []
-        try:
-            for start in range(0, len(texts), size):
-                if start > 0:
-                    time.sleep(1.2)  # stay comfortably inside free-tier TPM/RPM
-                batch = texts[start : start + size]
-                for attempt in range(4):
-                    try:
-                        vecs = rag._embed_batch(batch, model, timeout, kind)
-                        vectors.extend(vecs)
-                        break
-                    except rag.EmbeddingError as exc:
-                        if exc.status == 429 and attempt < 3 and not is_query:
-                            time.sleep(10.0 * (attempt + 1))
-                            continue
-                        raise
-            return vectors, model
-        except rag.EmbeddingError as exc:
-            errors.append(f"{model}: {exc}")
-            if not (rag._model_unavailable(exc) or exc.status == 429):
-                break
-    raise rag.EmbeddingError(" | ".join(errors))
+        vectors, exc = rag.embed_prefix(texts, model, timeout, kind)
+        if exc is None:
+            return vectors, model, None
+        errors.append(f"{model}: {exc}")
+        if vectors or not rag._model_unavailable(exc):
+            return vectors, model, " | ".join(errors)
+    return [], models[-1], " | ".join(errors)
 
 
 def embed_query_cached(query: str) -> tuple[list[float], str]:
@@ -194,6 +201,7 @@ def sync_knowledge_base(
     use_llm_context: bool = True,
     contextualize_menu_with_llm: bool = False,
     force_reembed: bool = False,
+    llm_budget_seconds: float | None = None,
 ) -> dict[str, Any]:
     """Build canonical KB from live DB + policies, enrich via Contextual Retrieval,
     embed changed chunks with voyage-4-lite, and persist into PostgreSQL."""
@@ -251,6 +259,7 @@ def sync_knowledge_base(
         cached_by_key=existing_ctx_cache,
         use_llm=use_llm_context,
         contextualize_menu_with_llm=contextualize_menu_with_llm,
+        budget_seconds=llm_budget_seconds if llm_budget_seconds is not None else _llm_budget(),
     )
     ctx_by_id = ctx_out["by_chunk_id"]
 
@@ -317,15 +326,17 @@ def sync_knowledge_base(
     if need_embed_indices and rag.embedding_configured():
         try:
             texts_to_embed = [prepared_chunks[i]["embedding_text"] for i in need_embed_indices]
-            vectors, model_used = _embed_texts_with_fallback(texts_to_embed, is_query=False)
+            vectors, model_used, embed_error = _embed_documents_partial(texts_to_embed, timeout=25.0)
             for idx, vec in zip(need_embed_indices, vectors):
                 prepared_chunks[idx]["embedding_json"] = vec
                 prepared_chunks[idx]["embedding_model"] = model_used
                 prepared_chunks[idx]["embedding_dim"] = len(vec)
             embedded_now = len(vectors)
         except Exception as exc:
-            embed_error = str(exc)[:300]
-            logger.warning("KB embedding sync failed (BM25 still indexed): %s", embed_error)
+            embed_error = str(exc)
+        if embed_error:
+            embed_error = embed_error[:300]
+            logger.warning("KB embedding sync stopped after %d chunks (BM25 still indexed): %s", embedded_now, embed_error)
 
     active_doc_ids = [d["id"] for d in docs]
     active_chunk_ids = [c["chunk_id"] for c in prepared_chunks]
@@ -459,11 +470,14 @@ def sync_knowledge_base(
         "docs_total": len(docs),
         "chunks_total": len(prepared_chunks),
         "chunks_embedded": embedded_now,
+        "embed_pending": sum(1 for ch in prepared_chunks if ch["embedding_json"] is None),
+        "chunks_with_vectors": sum(1 for ch in prepared_chunks if ch["embedding_json"] is not None),
         "chunks_reused": len(prepared_chunks) - len(need_embed_indices),
         "embedding_model": model_used,
         "embedding_dim": target_dim,
         "pgvector_enabled": use_pgvec,
         "contextual_stats": ctx_out["stats"],
+        "llm_pending": int(ctx_out["stats"].get("pending", 0)),
         "embed_error": embed_error,
         "latency_ms": elapsed_ms,
     }
