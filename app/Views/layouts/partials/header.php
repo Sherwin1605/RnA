@@ -11,7 +11,7 @@ $canAdmin = $headerUser !== null && (Auth::can('report.view') || Auth::can('menu
 <header class="ra-header" id="raHeader" data-variant="<?= e($headerVariant) ?>">
     <div class="ra-header__bar container-ra">
         <a class="ra-brand" href="<?= url('/') ?>" aria-label="R&amp;A — Nhà hàng Việt — trang chủ">
-            <img class="ra-brand__mark" src="<?= asset('images/logo.svg') ?>" alt="" width="40" height="40">
+            <img class="ra-brand__mark" src="<?= asset('images/logo-mark.png') ?>" alt="" width="48" height="48">
             <span class="ra-brand__type">
                 <span class="ra-brand__name">R&amp;A</span>
                 <span class="ra-brand__tag">Nhà hàng Việt</span>
@@ -40,7 +40,7 @@ $canAdmin = $headerUser !== null && (Auth::can('report.view') || Auth::can('menu
                 </div>
             </div>
             <a class="ra-nav__link" href="<?= url('/bookings/create') ?>" <?= $isActive('/bookings/create') ? 'aria-current="page"' : '' ?>>Đặt bàn/tiệc</a>
-            <a class="ra-nav__link ra-nav__link--ai" href="<?= url('/ai') ?>" <?= $isActive('/ai') ? 'aria-current="page"' : '' ?>><i data-lucide="sparkles" aria-hidden="true"></i> Trợ lý AI</a>
+            <a class="ra-nav__link ra-nav__link--ai" href="<?= url('/ai') ?>" <?= $isActive('/ai') ? 'aria-current="page"' : '' ?>><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Trợ lý AI</a>
         </nav>
 
         <div class="ra-header__actions">
@@ -70,7 +70,7 @@ $canAdmin = $headerUser !== null && (Auth::can('report.view') || Auth::can('menu
                 </div>
             <?php endif; ?>
             <button class="btn-ra btn-ra--sm btn-ra--ai-pill" type="button" data-ai-open-drawer aria-label="Mở Trợ lý AI">
-                <i data-lucide="sparkles" aria-hidden="true"></i> <span>Chat AI</span>
+                <img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> <span>Chat AI</span>
             </button>
             <a class="btn-ra btn-ra--sm ra-header__cta" href="<?= url('/bookings/create') ?>">
                 <i data-lucide="calendar-plus" aria-hidden="true"></i> <span>Đặt bàn</span>

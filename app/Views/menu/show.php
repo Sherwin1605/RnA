@@ -30,7 +30,7 @@ $name = (string) ($item['name'] ?? '');
                 </div>
                 <div class="actions-ra">
                     <a class="btn-ra" href="<?= url('/bookings/create') ?>"><i data-lucide="calendar-plus" aria-hidden="true"></i> Đặt bàn ăn món này</a>
-                    <a class="btn-ra btn-ra--outline" href="<?= url('/ai?q=' . rawurlencode('Gợi ý món ăn kèm với ' . $name)) ?>"><i data-lucide="sparkles" aria-hidden="true"></i> Hỏi AI về món này</a>
+                    <a class="btn-ra btn-ra--outline" href="<?= url('/ai?q=' . rawurlencode('Gợi ý món ăn kèm với ' . $name)) ?>"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Hỏi AI về món này</a>
                 </div>
 
                 <div class="panel-ra panel-ra--flat dish-detail__ingredients">

@@ -22,7 +22,7 @@ $quickChips = [
      data-login-url="<?= e(url('/login?next=' . rawurlencode($widgetPath))) ?>"
      data-ai-page-url="<?= e(url('/ai')) ?>">
     <div class="ai-fab-teaser" id="aiFabTeaser" role="status">
-        <span>✨ <strong>Tư vấn món &amp; đặt bàn nhanh</strong> cùng Trợ lý R&amp;A!</span>
+        <span><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> <strong>Tư vấn món &amp; đặt bàn nhanh</strong> cùng Trợ lý R&amp;A!</span>
         <button type="button" class="ai-fab-teaser__close" aria-label="Ẩn gợi ý" data-ai-teaser-close>&times;</button>
     </div>
 
@@ -34,7 +34,7 @@ $quickChips = [
             aria-expanded="false"
             aria-label="Mở Trợ lý R&A">
         <span class="ai-fab__pulse" aria-hidden="true"></span>
-        <span class="ai-fab__icon" aria-hidden="true"><i data-lucide="sparkles"></i></span>
+        <span class="ai-fab__icon" aria-hidden="true"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"></span>
         <span class="ai-fab__text">
             <strong>Trợ lý R&amp;A</strong>
             <small>Đặt bàn · Thực đơn · VietQR</small>
@@ -46,7 +46,7 @@ $quickChips = [
     <aside class="ai-drawer" id="aiDrawer" role="dialog" aria-modal="true" aria-labelledby="aiDrawerTitle" hidden>
         <header class="ai-drawer__head">
             <div class="ai-drawer__brand">
-                <span class="ai-drawer__avatar" aria-hidden="true"><i data-lucide="sparkles"></i></span>
+                <span class="ai-drawer__avatar" aria-hidden="true"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"></span>
                 <div>
                     <h2 id="aiDrawerTitle">Trợ lý R&amp;A</h2>
                     <p class="ai-drawer__sub">
@@ -70,7 +70,7 @@ $quickChips = [
 
         <div class="ai-drawer__log" data-ai-log aria-live="polite">
             <div class="ai-welcome ai-welcome--compact" data-ai-welcome>
-                <div class="ai-welcome__icon"><i data-lucide="sparkles" aria-hidden="true"></i></div>
+                <div class="ai-welcome__icon"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"></div>
                 <h3>Mình có thể giúp gì cho bữa ăn của bạn?</h3>
                 <p>Hỏi thực đơn, combo, dị ứng, giờ mở cửa — hoặc <strong>đặt bàn &amp; thanh toán cọc VietQR</strong> ngay tại đây.</p>
                 <?php if ($widgetUser === null): ?>

@@ -30,6 +30,14 @@ $priceOptions = [50000 => 'Dưới 50.000 ₫', 100000 => 'Dưới 100.000 ₫',
     </div>
 </section>
 
+<?php if (!empty($personal)): ?>
+<section class="section-ra section-ra--tight for-you-wrap">
+    <div class="container-ra">
+        <?php $forYouVariant = 'menu'; require __DIR__ . '/../partials/for-you.php'; ?>
+    </div>
+</section>
+<?php endif; ?>
+
 <section class="section-ra section-ra--tight">
     <div class="container-ra">
         <form class="menu-toolbar" action="<?= url('/menu') ?>" method="get" role="search">
@@ -117,7 +125,7 @@ $priceOptions = [50000 => 'Dưới 50.000 ₫', 100000 => 'Dưới 100.000 ₫',
             <h2 class="section-title">Để AI gợi ý theo số khách và ngân sách.</h2>
         </div>
         <div class="actions-ra">
-            <a class="btn-ra btn-ra--on-image" href="<?= url('/ai') ?>"><i data-lucide="sparkles" aria-hidden="true"></i> Hỏi AI</a>
+            <a class="btn-ra btn-ra--on-image" href="<?= url('/ai') ?>"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Hỏi AI</a>
             <a class="btn-ra btn-ra--outline-light" href="<?= url('/bookings/create') ?>">Đặt bàn</a>
         </div>
     </div>

@@ -113,46 +113,84 @@
         });
     }
 
-    function renderDishCards(wrapper, dishes, combos) {
+    /**
+     * Thẻ món/combo AI gợi ý. Bấm vào thẻ = chọn món/combo ngay trong khung chat
+     * (gửi lời chọn cho Trợ lý R&A để AI ghi nhận vào thực đơn/đặt bàn), không chuyển trang.
+     */
+    function renderDishCards(wrapper, dishes, combos, onSelect) {
         const items = [];
         if (Array.isArray(combos)) {
             combos.slice(0, 3).forEach(function (c) {
+                const label = (c.code ? c.code + ' · ' : '') + c.name;
                 items.push({
-                    name: (c.code ? c.code + ' · ' : '') + c.name,
+                    kind: 'combo',
+                    name: label,
                     price: money(c.price),
                     sub: (c.min_people && c.max_people) ? (c.min_people + '–' + c.max_people + ' khách') : 'Combo tiệc',
                     image: c.image_path ? ('/' + String(c.image_path).replace(/^\/+/, '')) : '/assets/images/menu/_default.webp',
                     url: c.url || '/combos',
+                    prompt: 'Mình chọn combo ' + (c.code ? c.code + ' – ' : '') + c.name + ' (' + money(c.price) + ').',
                 });
             });
         }
         if (Array.isArray(dishes) && items.length < 3) {
             dishes.slice(0, 3 - items.length).forEach(function (d) {
                 items.push({
+                    kind: 'dish',
                     name: d.name,
                     price: money(d.price),
                     sub: d.category || '',
                     image: d.image_path ? ('/' + String(d.image_path).replace(/^\/+/, '')) : '/assets/images/menu/_default.webp',
                     url: d.url || ('/menu/' + d.id),
+                    prompt: 'Mình chọn món ' + d.name + ' (' + money(d.price) + ').',
                 });
             });
         }
         if (!items.length) return;
         const grid = el('div', 'ai-dishes');
+        const canSelect = typeof onSelect === 'function';
         items.forEach(function (item) {
-            const a = el('a', 'ai-dish');
-            a.href = item.url;
+            const card = el(canSelect ? 'button' : 'a', 'ai-dish' + (canSelect ? ' ai-dish--pick' : ''));
+            if (canSelect) {
+                card.type = 'button';
+                card.setAttribute('aria-pressed', 'false');
+                card.title = item.kind === 'combo' ? 'Chọn combo này' : 'Chọn món này';
+            } else {
+                card.href = item.url;
+            }
             const img = document.createElement('img');
             img.src = item.image;
             img.alt = '';
             img.loading = 'lazy';
             img.onerror = function () { this.onerror = null; this.src = '/assets/images/menu/_default.webp'; };
-            const body = el('span');
+            const body = el('span', 'ai-dish__body');
             body.appendChild(el('strong', '', item.name));
             body.appendChild(el('span', '', item.price + (item.sub ? ' · ' + item.sub : '')));
-            a.appendChild(img);
-            a.appendChild(body);
-            grid.appendChild(a);
+            card.appendChild(img);
+            card.appendChild(body);
+            if (canSelect) {
+                const tick = el('span', 'ai-dish__pick', item.kind === 'combo' ? 'Chọn combo' : 'Chọn món');
+                tick.setAttribute('aria-hidden', 'true');
+                card.appendChild(tick);
+                card.addEventListener('click', function () {
+                    if (card.classList.contains('is-picked')) return;
+                    // Combo chỉ chọn 1: bỏ đánh dấu combo khác trong cùng nhóm thẻ.
+                    if (item.kind === 'combo') {
+                        grid.querySelectorAll('.ai-dish--combo.is-picked').forEach(function (other) {
+                            other.classList.remove('is-picked');
+                            other.setAttribute('aria-pressed', 'false');
+                            const t = other.querySelector('.ai-dish__pick');
+                            if (t) t.textContent = 'Chọn combo';
+                        });
+                    }
+                    card.classList.add('is-picked');
+                    card.setAttribute('aria-pressed', 'true');
+                    tick.textContent = '✓ Đã chọn';
+                    onSelect(item.prompt);
+                });
+            }
+            if (item.kind === 'combo') card.classList.add('ai-dish--combo');
+            grid.appendChild(card);
         });
         wrapper.appendChild(grid);
     }
@@ -440,13 +478,13 @@
         wrapper.appendChild(card);
     }
 
-    function attachRichContent(wrapper, data, ctx, onConfirmPrompt) {
+    function attachRichContent(wrapper, data, ctx, onConfirmPrompt, onSelectPrompt) {
         const cards = data.cards || {};
         const hasWorkflowCard = Boolean(cards.action || cards.booking_preview || cards.availability || cards.bookings);
         if (cards.action) renderActionCard(wrapper, cards.action, ctx);
         else if (cards.booking_preview) renderBookingPreviewCard(wrapper, cards.booking_preview, ctx, onConfirmPrompt);
         if (cards.availability && !cards.action && !cards.booking_preview) renderAvailabilityCard(wrapper, cards.availability);
-        if (!hasWorkflowCard && (cards.dishes || cards.combos)) renderDishCards(wrapper, cards.dishes, cards.combos);
+        if (!hasWorkflowCard && (cards.dishes || cards.combos)) renderDishCards(wrapper, cards.dishes, cards.combos, onSelectPrompt);
         if (cards.bookings) renderBookingsCard(wrapper, cards.bookings);
         if (cards.requires_login && !ctx.loggedIn) renderLoginCard(wrapper, ctx.loginUrl);
     }
@@ -485,7 +523,7 @@
                     const metaEl = bubble.querySelector('.chat-meta');
                     const holder = el('div', 'ai-hydrated-holder');
                     const isLatest = idx === hydratedNodes.length - 1;
-                    attachRichContent(holder, parsed, ctx, isLatest ? sendPrompt : null);
+                    attachRichContent(holder, parsed, ctx, isLatest ? sendPrompt : null, sendPrompt);
                     if (holder.childNodes.length && metaEl) {
                         bubble.insertBefore(holder, metaEl);
                     }
@@ -503,7 +541,7 @@
             wrapper.appendChild(body);
 
             if (role !== 'user' && data) {
-                attachRichContent(wrapper, data, ctx, sendPrompt);
+                attachRichContent(wrapper, data, ctx, sendPrompt, sendPrompt);
             }
 
             const metaText = (role === 'user' ? 'Bạn' : 'Trợ lý R&A') + ' · ' + nowHHMM();
@@ -642,7 +680,7 @@
     if (backdrop) backdrop.addEventListener('click', closeDrawer);
     document.querySelectorAll('[data-ai-drawer-close]').forEach(function (b) { b.addEventListener('click', closeDrawer); });
     document.querySelectorAll('[data-ai-open-drawer]').forEach(function (b) {
-        b.addEventListener('click', function () { openDrawer(); });
+        b.addEventListener('click', function () { openDrawer(b.getAttribute('data-ai-prompt') || undefined); });
     });
     document.querySelectorAll('[data-ai-teaser-close]').forEach(function (b) {
         b.addEventListener('click', function () { if (teaser) teaser.hidden = true; });
