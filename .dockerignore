@@ -1,0 +1,13 @@
+.git
+.gitignore
+tools
+vendor
+backend
+database/*
+!database/migrations
+storage
+public/uploads
+.env
+.env.*
+README.md
+LICENSE
