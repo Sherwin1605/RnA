@@ -37,6 +37,7 @@ use App\Controllers\MenuController;
 use App\Controllers\Admin\AiApprovalController;
 use App\Controllers\Admin\BookingController as AdminBookingController;
 use App\Controllers\Admin\DashboardController;
+use App\Controllers\Admin\InventoryController;
 use App\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Controllers\Admin\ComboController as AdminComboController;
 use App\Controllers\Admin\MenuController as AdminMenuController;
@@ -108,6 +109,10 @@ $router->get('/admin/staff/create', [StaffController::class, 'create']);
 $router->post('/admin/staff', [StaffController::class, 'store']);
 $router->get('/admin/staff/{id}/edit', [StaffController::class, 'edit']);
 $router->post('/admin/staff/{id}', [StaffController::class, 'update']);
+
+$router->get('/admin/inventory', [InventoryController::class, 'index']);
+$router->get('/admin/inventory/movements', [InventoryController::class, 'movements']);
+$router->post('/admin/inventory/movements', [InventoryController::class, 'storeMovement']);
 
 $router->get('/admin/settings', [SettingController::class, 'index']);
 $router->post('/admin/settings', [SettingController::class, 'update']);
