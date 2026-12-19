@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Response;
 use App\Models\MenuItem;
+use App\Services\PersonalizationService;
 
 final class MenuController extends Controller
 {
@@ -67,7 +69,13 @@ final class MenuController extends Controller
             }
         }
 
+        // Khối "Dành cho bạn" chỉ hiện ở trang đầu của "Tất cả món", không lọc/tìm kiếm.
+        $user = Auth::user();
+        $showPersonal = $user !== null && $q === '' && $categoryId === 0 && $maxPrice <= 0 && $page === 1;
+
         $this->view('menu/index', [
+            'me' => $user,
+            'personal' => $showPersonal ? PersonalizationService::forUser((int) $user['id']) : null,
             'title' => $activeCategory !== null ? (string) $activeCategory['name'] : 'Thực đơn',
             'items' => $items,
             'total' => $total,

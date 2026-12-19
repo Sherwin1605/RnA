@@ -5,7 +5,7 @@
                 <span class="kicker"><span class="kicker-index">AI</span>Trợ lý thực đơn</span>
                 <h1>Lịch sử tư vấn</h1>
             </div>
-            <a class="btn-ra" href="<?= url('/ai?new=1') ?>"><i data-lucide="sparkles" aria-hidden="true"></i> Hỏi AI tiếp</a>
+            <a class="btn-ra" href="<?= url('/ai?new=1') ?>"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Hỏi AI tiếp</a>
         </div>
         <?php if ($conversations === []): ?>
             <div class="panel-ra empty-state">

@@ -24,7 +24,7 @@ $prompts = [
                 <span><i data-lucide="utensils" aria-hidden="true"></i> Gợi ý thực đơn</span>
                 <span><i data-lucide="calendar-check" aria-hidden="true"></i> Kiểm tra bàn trống</span>
                 <span><i data-lucide="qr-code" aria-hidden="true"></i> Đặt cọc VietQR</span>
-                <span><i data-lucide="sparkles" aria-hidden="true"></i> Đặt tiệc &amp; VIP</span>
+                <span><i data-lucide="party-popper" aria-hidden="true"></i> Đặt tiệc &amp; VIP</span>
             </div>
             <a class="btn-ra btn-ra--outline btn-ra--block" href="<?= url('/ai?new=1') ?>"><i data-lucide="plus" aria-hidden="true"></i> Cuộc trò chuyện mới</a>
             <div class="ai-side__list">
@@ -48,7 +48,7 @@ $prompts = [
             <div id="chatMessages" class="ai-chat__log" data-ai-log aria-live="polite">
                 <?php if ($messages === []): ?>
                     <div class="ai-welcome" data-ai-welcome>
-                        <div class="ai-welcome__icon"><i data-lucide="sparkles" aria-hidden="true"></i></div>
+                        <div class="ai-welcome__icon"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"></div>
                         <h2>Xin chào! Mình có thể hỗ trợ gì cho bữa ăn của bạn?</h2>
                         <p>Mình giúp bạn chọn món ngon theo số khách, ngân sách và lưu ý dị ứng, kiểm tra bàn trống theo khung giờ và giữ bàn nhanh chóng sau khi bạn xác nhận.</p>
                         <div class="ai-prompts">
