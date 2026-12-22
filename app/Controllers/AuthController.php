@@ -15,6 +15,7 @@ use App\Core\Response;
 use App\Core\TooManyAttempts;
 use App\Core\Validator;
 use App\Services\AuditService;
+use App\Services\CustomerAccountService;
 use App\Services\GoogleOAuthService;
 use App\Services\Mailer;
 use App\Services\PasswordResetService;
@@ -182,27 +183,37 @@ final class AuthController extends Controller
         }
 
         $email = strtolower(trim((string) $data['email']));
-        if (Database::fetchOne('SELECT id FROM users WHERE email = %s', [$email]) !== null) {
-            Flash::set('error', 'Email này đã được đăng ký.');
-            Response::redirect('/register');
-        }
         $phone = trim((string) ($data['phone'] ?? ''));
-        if ($phone !== '' && Database::fetchOne('SELECT id FROM users WHERE phone = %s', [$phone]) !== null) {
-            Flash::set('error', 'Số điện thoại này đã được sử dụng.');
+        $emailTaken = static fn (): bool => Database::fetchOne('SELECT id FROM users WHERE email = %s', [$email]) !== null;
+        $phoneTaken = static fn (): bool => $phone !== '' && Database::fetchOne('SELECT id FROM users WHERE phone = %s', [$phone]) !== null;
+
+        $userId = $emailTaken() || $phoneTaken() ? null : CustomerAccountService::create(
+            $email,
+            $phone !== '' ? $phone : null,
+            (string) $data['password'],
+            (string) $data['full_name'],
+            $data['address'] ?? null,
+            'Khách hàng đăng ký từ website.',
+        );
+
+        if ($userId === null) {
+            $message = 'Số điện thoại này đã được sử dụng.';
+            if ($emailTaken()) {
+                // Khách bấm hai lần thì tài khoản đã có sẵn: đúng mật khẩu thì vào luôn, vẫn chịu giới hạn nhập sai.
+                try {
+                    if (Auth::attempt($email, (string) $data['password'])) {
+                        Flash::set('success', 'Tài khoản của bạn đã sẵn sàng. Chào mừng bạn!');
+                        Response::redirect('/profile');
+                    }
+                    $message = 'Email này đã có tài khoản. Bạn hãy đăng nhập, hoặc bấm “Quên mật khẩu” ở trang đăng nhập.';
+                } catch (TooManyAttempts $e) {
+                    $message = $e->getMessage();
+                }
+            }
+            Flash::keepOld($data);
+            Flash::set('error', $message);
             Response::redirect('/register');
         }
-
-        $roleId = Database::fetchValue('SELECT id FROM roles WHERE name = %s', ['customer']);
-        Database::execute(
-            'INSERT INTO users (email, phone, password_hash, full_name, role_id, is_active) VALUES (%s, %s, %s, %s, %s, 1)',
-            [$email, $phone !== '' ? $phone : null, password_hash((string) $data['password'], PASSWORD_DEFAULT), (string) $data['full_name'], $roleId],
-        );
-        $userId = (int) Database::lastId();
-
-        Database::execute(
-            'INSERT INTO customers (user_id, phone, email, address, note) VALUES (%s, %s, %s, %s, %s)',
-            [$userId, $phone !== '' ? $phone : null, $email, $data['address'] ?? null, 'Khách hàng đăng ký từ website.'],
-        );
 
         Auth::login(['id' => $userId]);
         Flash::set('success', 'Đăng ký thành công. Chào mừng bạn!');

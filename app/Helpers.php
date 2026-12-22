@@ -170,10 +170,10 @@ if (!function_exists('checked')) {
 }
 
 if (!function_exists('status_badge')) {
-    function status_badge(string $status): string
+    function status_badge(string $status, ?string $label = null): string
     {
         // Giữ tên hàm cũ cho các view quản trị; hiển thị theo bộ giao diện mới.
-        return status_pill($status);
+        return status_pill($status, $label);
     }
 }
 
@@ -197,10 +197,10 @@ if (!function_exists('status_text')) {
 
 if (!function_exists('status_pill')) {
     /** Huy hiệu trạng thái theo bộ giao diện mới (.badge-status--*). */
-    function status_pill(string $status): string
+    function status_pill(string $status, ?string $label = null): string
     {
         $key = preg_replace('/[^a-z_]/', '', strtolower($status)) ?: 'info';
-        return '<span class="badge-status badge-status--' . $key . '">' . e(status_text($status)) . '</span>';
+        return '<span class="badge-status badge-status--' . $key . '">' . e($label ?? status_text($status)) . '</span>';
     }
 }
 

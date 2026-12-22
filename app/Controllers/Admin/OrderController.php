@@ -34,7 +34,7 @@ final class OrderController extends Controller
                 FROM orders o
                 JOIN customers c ON c.id = o.customer_id
                 JOIN users u ON u.id = c.user_id
-                LEFT JOIN invoices i ON i.order_id = o.id
+                LEFT JOIN LATERAL (SELECT invoice_code, status FROM invoices WHERE order_id = o.id ORDER BY id DESC LIMIT 1) i ON TRUE
                 WHERE 1 = 1';
         $params = [];
         if ($status !== '') {

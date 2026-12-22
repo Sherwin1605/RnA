@@ -59,24 +59,24 @@ final class AccountController extends Controller
             Response::redirect('/profile');
         }
 
-        $customer = Database::fetchOne('SELECT id FROM customers WHERE user_id = %s', [(int) $user['id']]);
-        if ($customer !== null) {
-            Database::execute(
-                'UPDATE customers SET phone = %s, email = %s, address = %s, note = %s WHERE id = %s',
-                [
-                    $data['phone'] ?? null,
-                    $user['email'],
-                    $data['address'] ?? null,
-                    $data['note'] ?? null,
-                    $customer['id'],
-                ],
-            );
+        $phone = trim((string) ($data['phone'] ?? ''));
+        $phone = $phone !== '' ? $phone : null;
+        try {
+            Database::transaction(static function () use ($data, $user, $phone): void {
+                Database::execute('UPDATE users SET full_name = %s, phone = %s WHERE id = %s', [$data['full_name'], $phone, (int) $user['id']]);
+                Database::execute(
+                    'UPDATE customers SET phone = %s, email = %s, address = %s, note = %s WHERE user_id = %s',
+                    [$phone, $user['email'], $data['address'] ?? null, $data['note'] ?? null, (int) $user['id']],
+                );
+            });
+        } catch (\PDOException $e) {
+            if (!Database::isDuplicate($e)) {
+                throw $e;
+            }
+            Flash::keepOld($data);
+            Flash::set('error', 'Số điện thoại này đã được sử dụng.');
+            Response::redirect('/profile');
         }
-        Database::execute('UPDATE users SET full_name = %s, phone = %s WHERE id = %s', [
-            $data['full_name'],
-            $data['phone'] ?? null,
-            (int) $user['id'],
-        ]);
         $this->audit('user.profile_update', 'users', (int) $user['id'], null, ['full_name' => $data['full_name']]);
         Flash::set('success', 'Hồ sơ đã được cập nhật.');
         Response::redirect('/profile');

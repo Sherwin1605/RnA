@@ -168,15 +168,22 @@ final class StaffController extends Controller
             Response::redirect('/admin/staff/create');
         }
 
-        Database::execute(
-            'INSERT INTO users (email, phone, password_hash, full_name, role_id, is_active) VALUES (%s, %s, %s, %s, %s, 1)',
-            [$email, $data['phone'] ?? null, password_hash((string) $data['password'], PASSWORD_DEFAULT), (string) $data['full_name'], (int) $data['role_id']],
-        );
-        $userId = (int) Database::lastId();
-        Database::execute(
-            'INSERT INTO staff (user_id, employee_code, position, hire_date, status) VALUES (%s, %s, %s, %s, %s)',
-            [$userId, (string) $data['employee_code'], (string) $data['position'], $data['hire_date'] ?? null, $data['status'] ?? 'active'],
-        );
+        $phone = trim((string) ($data['phone'] ?? ''));
+        try {
+            $userId = Database::transaction(static function () use ($data, $email, $phone): int {
+                $userId = (int) Database::fetchValue(
+                    'INSERT INTO users (email, phone, password_hash, full_name, role_id, is_active) VALUES (%s, %s, %s, %s, %s, 1) RETURNING id',
+                    [$email, $phone !== '' ? $phone : null, password_hash((string) $data['password'], PASSWORD_DEFAULT), (string) $data['full_name'], (int) $data['role_id']],
+                );
+                Database::execute(
+                    'INSERT INTO staff (user_id, employee_code, position, hire_date, status) VALUES (%s, %s, %s, %s, %s)',
+                    [$userId, (string) $data['employee_code'], (string) $data['position'], ($data['hire_date'] ?? '') !== '' ? $data['hire_date'] : null, $data['status'] ?? 'active'],
+                );
+                return $userId;
+            });
+        } catch (\PDOException $e) {
+            $this->rejectDuplicate($e, $data, '/admin/staff/create');
+        }
         $this->audit('staff.create', 'staff', (int) Database::fetchValue('SELECT id FROM staff WHERE user_id = %s', [$userId]), null, ['email' => $email]);
         Flash::set('success', 'Đã thêm nhân viên.');
         Response::redirect('/admin/staff');
@@ -229,26 +236,45 @@ final class StaffController extends Controller
             Response::redirect('/admin/staff/' . $id . '/edit');
         }
 
-        Database::execute('UPDATE staff SET position = %s, hire_date = %s, status = %s WHERE id = %s', [
-            (string) $data['position'],
-            $data['hire_date'] ?? null,
-            $data['status'] ?? 'active',
-            (int) $id,
-        ]);
-        Database::execute('UPDATE users SET full_name = %s, phone = %s, role_id = %s WHERE id = %s', [
-            (string) $data['full_name'],
-            $data['phone'] ?? $staff['phone'],
-            (int) $data['role_id'],
-            (int) $staff['user_id'],
-        ]);
-        if (trim((string) ($data['password'] ?? '')) !== '') {
-            Database::execute('UPDATE users SET password_hash = %s WHERE id = %s', [
-                password_hash((string) $data['password'], PASSWORD_DEFAULT),
-                (int) $staff['user_id'],
-            ]);
+        $phone = trim((string) ($data['phone'] ?? $staff['phone'] ?? ''));
+        try {
+            Database::transaction(static function () use ($data, $staff, $phone, $id): void {
+                Database::execute('UPDATE staff SET position = %s, hire_date = %s, status = %s WHERE id = %s', [
+                    (string) $data['position'],
+                    ($data['hire_date'] ?? '') !== '' ? $data['hire_date'] : null,
+                    $data['status'] ?? 'active',
+                    (int) $id,
+                ]);
+                Database::execute('UPDATE users SET full_name = %s, phone = %s, role_id = %s WHERE id = %s', [
+                    (string) $data['full_name'],
+                    $phone !== '' ? $phone : null,
+                    (int) $data['role_id'],
+                    (int) $staff['user_id'],
+                ]);
+                if (trim((string) ($data['password'] ?? '')) !== '') {
+                    Database::execute('UPDATE users SET password_hash = %s WHERE id = %s', [
+                        password_hash((string) $data['password'], PASSWORD_DEFAULT),
+                        (int) $staff['user_id'],
+                    ]);
+                }
+            });
+        } catch (\PDOException $e) {
+            $this->rejectDuplicate($e, $data, '/admin/staff/' . (int) $id . '/edit');
         }
         $this->audit('staff.update', 'staff', (int) $id, ['position' => $staff['position'], 'role_id' => (int) $staff['role_id']], ['position' => $data['position'], 'role_id' => (int) $data['role_id']]);
         Flash::set('success', 'Đã cập nhật nhân viên.');
         Response::redirect('/admin/staff');
+    }
+
+    /** Email, số điện thoại hoặc mã nhân viên đã có người dùng: quay lại biểu mẫu thay vì trang lỗi. */
+    private function rejectDuplicate(\PDOException $e, array $data, string $back): never
+    {
+        if (!Database::isDuplicate($e)) {
+            throw $e;
+        }
+        Flash::keepOld($data);
+        Flash::set('error', 'Email, số điện thoại hoặc mã nhân viên này đã được sử dụng.');
+        Response::redirect($back);
+        exit;
     }
 }

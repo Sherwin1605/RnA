@@ -7,6 +7,7 @@ define('ROOT', dirname(__DIR__));
 require ROOT . '/vendor/autoload.php';
 
 use App\Core\Env;
+use App\Core\ErrorHandler;
 use App\Core\PageCache;
 use App\Core\SecurityHeaders;
 
@@ -16,7 +17,8 @@ require ROOT . '/app/Helpers.php';
 
 date_default_timezone_set(Env::get('APP_TIMEZONE', 'Asia/Ho_Chi_Minh') ?? 'Asia/Ho_Chi_Minh');
 error_reporting(E_ALL);
-ini_set('display_errors', Env::getBool('APP_DEBUG', true) ? '1' : '0');
+ini_set('display_errors', Env::getBool('APP_DEBUG', false) ? '1' : '0');
+ErrorHandler::register();
 
 $isCacheablePublic = PageCache::isCacheableRequest();
 $requestPathForSession = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';

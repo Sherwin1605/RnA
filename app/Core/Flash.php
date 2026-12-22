@@ -38,7 +38,8 @@ final class Flash
     {
         $_SESSION['_old_input'] = [];
         foreach ($data as $key => $value) {
-            if (is_scalar($value)) {
+            // Phiên lưu trong CSDL, nên không giữ mật khẩu khách vừa gõ.
+            if (is_scalar($value) && !str_contains((string) $key, 'password')) {
                 $_SESSION['_old_input'][$key] = (string) $value;
             }
         }

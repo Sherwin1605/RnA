@@ -274,4 +274,74 @@ $day = [];
 for ($i = 0; $i < 3; $i++) $day[] = ($last = $ask('192.0.2.5'))['code'];
 check('TCO-24', 'Giới hạn AI', 'Hết lượt trong ngày thì mời đăng nhập', '200, 200, 429 (giới hạn thử là 12)', $day === [200, 200, 429] && str_contains((string) ($last['json']['error'] ?? ''), 'hôm nay'), json_encode($day) . ' ' . ($last['json']['error'] ?? ''));
 
+// TCO-25/26: hiển thị danh sách quản trị
+db()->exec("INSERT INTO orders (code, customer_id, order_type, status, notes) SELECT 'ORD-TCO-25', id, 'dine_in', 'completed', 'TCO' FROM customers ORDER BY id LIMIT 1");
+foreach (['paid', 'open'] as $state) {
+    db()->exec("INSERT INTO invoices (invoice_code, order_id, customer_id, status, notes) SELECT 'INV-TCO-$state', id, customer_id, '$state', 'TCO' FROM orders WHERE code = 'ORD-TCO-25'");
+}
+$orders = send('GET', '/admin/orders', ['jar' => $admin['jar']])['raw'];
+check('TCO-25', 'Đơn hàng', 'Đơn có hai hoá đơn chỉ hiện một dòng, theo hoá đơn mới nhất', '1 dòng, INV-TCO-open',
+    substr_count($orders, 'ORD-TCO-25') === 1 && str_contains($orders, 'INV-TCO-open') && !str_contains($orders, 'INV-TCO-paid'), substr_count($orders, 'ORD-TCO-25') . ' dòng');
+$staffPage = send('GET', '/admin/staff', ['jar' => $admin['jar']])['raw'];
+check('TCO-26', 'Nhân viên', 'Trạng thái nhân viên không dùng nhãn của món ăn', 'Hoạt động', str_contains($staffPage, 'Hoạt động') && !str_contains($staffPage, 'Đang bán'), '');
+db()->exec("DELETE FROM invoices WHERE invoice_code LIKE 'INV-TCO-%'");
+$clean();
+
+// TCO-27..30: đăng ký trùng, số điện thoại trùng và lỗi không lường trước
+/** Gửi cùng một biểu mẫu nhiều lần cùng lúc, như khách bấm hai lần. */
+function sendTogether(string $path, array $s, array $fields, int $times): array
+{
+    $multi = curl_multi_init();
+    $all = [];
+    for ($i = 0; $i < $times; $i++) {
+        $ch = curl_init(BASE . $path);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_COOKIEFILE => $s['jar'],
+            CURLOPT_POSTFIELDS => http_build_query($fields + ['csrf_token' => $s['csrf']]), CURLOPT_HTTPHEADER => ['Accept: text/html']]);
+        curl_multi_add_handle($multi, $ch);
+        $all[] = $ch;
+    }
+    do {
+        curl_multi_exec($multi, $running);
+        curl_multi_select($multi, 0.1);
+    } while ($running > 0);
+    return array_map(static fn ($ch): array => ['code' => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'location' => (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL), 'raw' => (string) curl_multi_getcontent($ch)], $all);
+}
+
+if ($has('rate_limits')) db()->exec('DELETE FROM rate_limits');
+db()->exec("DELETE FROM users WHERE email LIKE 'tco-%@example.com'");
+$signup = ['full_name' => 'Khách TCO', 'email' => 'tco-dup@example.com', 'phone' => '', 'password' => 'MatKhauTco1', 'password_confirmation' => 'MatKhauTco1'];
+$twice = sendTogether('/register', visitor('/register'), $signup, 4);
+$ends = array_map(static fn (array $r): string => $r['code'] . ' ' . parse_url($r['location'], PHP_URL_PATH), $twice);
+$accounts = (int) scalar("SELECT COUNT(*) FROM users u JOIN customers c ON c.user_id = u.id WHERE u.email = 'tco-dup@example.com'");
+check('TCO-27', 'Đăng ký', 'Bấm đăng ký nhiều lần cùng lúc: một tài khoản, không lần nào lỗi máy chủ', '1 tài khoản, chỉ có 302 /profile hoặc 419 (phiên cũ đã đổi)',
+    $accounts === 1 && in_array('302 /profile', $ends, true) && array_diff($ends, ['302 /profile', '419 ']) === [], $accounts . ' ' . json_encode($ends));
+
+$stranger = visitor('/register');
+$dup = $post('/register', $stranger, ['password' => 'KhongPhaiToi1', 'password_confirmation' => 'KhongPhaiToi1'] + $signup);
+$dupPage = send('GET', '/register', ['jar' => $stranger['jar']])['raw'];
+check('TCO-28', 'Đăng ký', 'Email đã có tài khoản, sai mật khẩu: báo rõ, giữ thông tin đã nhập, không đăng nhập', 'về /register, có thông báo',
+    str_ends_with($dup['location'], '/register') && str_contains($dupPage, 'đã có tài khoản') && str_contains($dupPage, 'value="tco-dup@example.com"')
+    && (int) scalar("SELECT COUNT(*) FROM sessions WHERE data LIKE '%KhongPhaiToi1%'") === 0, $dup['code'] . ' ' . $dup['location']);
+
+$mine = visitor('/register');
+$post('/register', $mine, ['email' => 'tco-two@example.com', 'phone' => '0900000027'] + $signup);
+$me = visitor('/register');
+$post('/register', $me, ['email' => 'tco-three@example.com'] + $signup);
+$me['csrf'] = csrf_from_html(send('GET', '/profile', ['jar' => $me['jar']])['raw']);
+$taken = $post('/profile', $me, ['full_name' => 'Khách TCO', 'phone' => '0900000027']);
+$takenPage = send('GET', '/profile', ['jar' => $me['jar']])['raw'];
+$mine['csrf'] = csrf_from_html(send('GET', '/profile', ['jar' => $mine['jar']])['raw']);
+$blank = [$post('/profile', $me, ['full_name' => 'Khách TCO', 'phone' => ''])['code'], $post('/profile', $mine, ['full_name' => 'Khách TCO', 'phone' => ''])['code']];
+check('TCO-29', 'Hồ sơ', 'Số điện thoại của người khác bị từ chối rõ ràng; nhiều người để trống được', '302 có thông báo, 302, 302',
+    $taken['code'] === 302 && str_contains($takenPage, 'đã được sử dụng') && $blank === [302, 302]
+    && (int) scalar("SELECT COUNT(*) FROM users WHERE email LIKE 'tco-%@example.com' AND phone IS NULL") === 3, $taken['code'] . ' ' . json_encode($blank));
+
+$broken = send('GET', '/menu/99999999999');
+$brokenApi = send('GET', '/api/menu/99999999999');
+$leak = static fn (string $raw): bool => preg_match('/SQLSTATE|Stack trace|PDOException|\.php/', $raw) === 1;
+check('TCO-30', 'Lỗi hệ thống', 'Lỗi không lường trước hiện trang thông báo, không lộ mã nguồn', '500, không lộ chi tiết',
+    $broken['code'] === 500 && !$leak($broken['raw']) && str_contains($broken['raw'], 'Có lỗi xảy ra') && $brokenApi['code'] === 500 && !$leak($brokenApi['raw']) && ($brokenApi['json']['success'] ?? null) === false,
+    $broken['code'] . ' ' . $brokenApi['code'] . ' ' . substr(trim(strip_tags($broken['raw'])), 0, 80));
+db()->exec("DELETE FROM users WHERE email LIKE 'tco-%@example.com'");
+
 exit(finish_summary());

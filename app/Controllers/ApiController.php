@@ -19,6 +19,7 @@ use App\Services\AiQuota;
 use App\Services\AiService;
 use App\Services\BookingException;
 use App\Services\BookingService;
+use App\Services\CustomerAccountService;
 use App\Services\OrderException;
 use App\Services\PaymentService;
 use App\Services\ReportService;
@@ -85,16 +86,11 @@ final class ApiController
         if (Database::fetchOne('SELECT id FROM users WHERE email = %s', [$email]) !== null) {
             Response::json(['success' => false, 'error' => 'Email already registered.'], 409);
         }
-        $roleId = Database::fetchValue('SELECT id FROM roles WHERE name = %s', ['customer']);
-        Database::execute(
-            'INSERT INTO users (email, phone, password_hash, full_name, role_id, is_active) VALUES (%s, %s, %s, %s, %s, 1)',
-            [$email, $data['phone'] ?? null, password_hash((string) $data['password'], PASSWORD_DEFAULT), (string) $data['full_name'], $roleId],
-        );
-        $userId = (int) Database::lastId();
-        Database::execute(
-            'INSERT INTO customers (user_id, phone, email) VALUES (%s, %s, %s)',
-            [$userId, $data['phone'] ?? null, $email],
-        );
+        $phone = trim((string) ($data['phone'] ?? ''));
+        $userId = CustomerAccountService::create($email, $phone !== '' ? $phone : null, (string) $data['password'], (string) $data['full_name']);
+        if ($userId === null) {
+            Response::json(['success' => false, 'error' => 'Email or phone already registered.'], 409);
+        }
         $user = Database::fetchOne(
             'SELECT u.id, u.email, u.full_name, r.name AS role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = %s',
             [$userId],

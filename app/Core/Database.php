@@ -57,7 +57,7 @@ final class Database
                     throw $lastError ?? new RuntimeException('Database connection failed.');
                 } catch (PDOException $e) {
                     error_log('DB connection failed: ' . $e->getMessage());
-                    if (Env::getBool('APP_DEBUG', true)) {
+                    if (Env::getBool('APP_DEBUG', false)) {
                         http_response_code(500);
                         header('Content-Type: text/plain; charset=utf-8');
                         echo 'Database connection failed: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
@@ -164,6 +164,12 @@ final class Database
     public static function execute(string $sql, array $params = []): int
     {
         return self::query($sql, $params)->rowCount();
+    }
+
+    /** Vi phạm ràng buộc UNIQUE (PostgreSQL 23505). */
+    public static function isDuplicate(\Throwable $e): bool
+    {
+        return $e instanceof PDOException && (string) $e->getCode() === '23505';
     }
 
     public static function lastId(): string

@@ -118,6 +118,20 @@
         });
     }
 
+    // Bấm hai lần không gửi biểu mẫu hai lần.
+    document.addEventListener('submit', function (event) {
+        const form = event.target;
+        if (event.defaultPrevented || (form.getAttribute('method') || '').toLowerCase() !== 'post') return;
+        if (form.dataset.sending) {
+            event.preventDefault();
+            return;
+        }
+        form.dataset.sending = '1';
+    });
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('form[data-sending]').forEach(function (form) { delete form.dataset.sending; });
+    });
+
     // Tư vấn AI legacy: chỉ chạy khi không dùng Harness mới (ai-harness.js).
     const aiForm = document.getElementById('aiChatForm');
     if (aiForm && !aiForm.closest('[data-ai-harness-root]')) {
