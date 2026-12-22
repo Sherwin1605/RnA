@@ -1,5 +1,7 @@
 <?php
-$prefill = $prefill ?? ['reservation_type' => '', 'party_size' => 0, 'special_requests' => ''];
+$prefill = $prefill ?? ['reservation_type' => '', 'party_size' => 0, 'special_requests' => '', 'combo_code' => ''];
+$combos = $combos ?? [];
+$comboValue = (string) old('combo_code', $prefill['combo_code']);
 $typeValue = (string) old('reservation_type', $prefill['reservation_type'] !== '' ? $prefill['reservation_type'] : 'table');
 $partyValue = (string) old('party_size', $prefill['party_size'] > 0 ? (string) $prefill['party_size'] : '2');
 $noteValue = (string) old('special_requests', $prefill['special_requests']);
@@ -14,11 +16,11 @@ use App\Services\BookingService;
 $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : date('Y-m-d');
 ?>
 <section class="page-hero page-hero--compact">
-    <div class="page-hero__media"><img src="<?= asset('images/pages/booking-hero.webp') ?>" onerror="this.onerror=null;this.src='<?= asset('images/booking.jpg') ?>'" alt="" width="1800" height="900"></div>
+    <div class="page-hero__media"><img src="<?= asset('images/pages/booking-hero.webp') ?>" alt="" width="1800" height="900"></div>
     <div class="container-ra">
         <span class="kicker kicker--light"><span class="kicker-index">01</span>Bàn thường · Tiệc/đoàn</span>
         <h1 class="page-title page-hero__title">Đặt bàn/tiệc</h1>
-        <p class="page-hero__lead">Chọn ngày giờ và số khách, xem bàn còn trống rồi gửi yêu cầu. Tiệc hoặc nhóm từ 6 khách có đặt cọc và thanh toán online.</p>
+        <p class="page-hero__lead">Chọn ngày giờ và số khách, xem bàn còn trống rồi gửi yêu cầu. Nếu cần đặt cọc, số tiền hiện ngay ở phần Tóm tắt trước khi bạn gửi.</p>
     </div>
 </section>
 
@@ -26,7 +28,7 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
     <div class="container-ra booking-layout-ra">
         <form method="post" action="<?= url('/bookings') ?>" class="form-ra booking-form-ra" id="bookingForm" novalidate>
             <?= csrf_field() ?>
-            <?php if ($prefill['special_requests'] !== '' || $prefill['reservation_type'] === 'party'): ?>
+            <?php if ($prefill['special_requests'] !== '' || $prefill['combo_code'] !== '' || $prefill['reservation_type'] === 'party'): ?>
                 <div class="alert-ra alert-ra--info" role="status"><i data-lucide="info" aria-hidden="true"></i> Thông tin từ combo đã được điền sẵn, bạn có thể chỉnh lại.</div>
             <?php endif; ?>
 
@@ -35,11 +37,11 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
                 <div class="booking-types" role="radiogroup" aria-label="Loại đặt">
                     <label class="booking-type">
                         <input type="radio" name="reservation_type" value="table" <?= $typeValue !== 'party' ? 'checked' : '' ?>>
-                        <span><strong>Bàn thường</strong><small>Không đặt cọc, nhà hàng xác nhận sau.</small></span>
+                        <span><strong>Bàn thường</strong><small>Phần lớn không cần cọc, nhà hàng xác nhận sau.</small></span>
                     </label>
                     <label class="booking-type">
                         <input type="radio" name="reservation_type" value="party" <?= $typeValue === 'party' ? 'checked' : '' ?>>
-                        <span><strong>Tiệc/đoàn</strong><small>Có đặt cọc 200.000–500.000 ₫.</small></span>
+                        <span><strong>Tiệc/đoàn</strong><small>Có đặt cọc, từ 200.000 ₫.</small></span>
                     </label>
                 </div>
             </fieldset>
@@ -97,6 +99,16 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
             <fieldset class="booking-step panel-ra">
                 <legend class="booking-step__title"><span class="booking-step__no">4</span>Ghi chú và xác nhận</legend>
                 <div class="field">
+                    <label for="combo_code">Combo đặt trước</label>
+                    <select id="combo_code" name="combo_code">
+                        <option value="">Chọn món tại bàn</option>
+                        <?php foreach ($combos as $combo): ?>
+                            <option value="<?= e((string) $combo['code']) ?>" <?= selected($comboValue, $combo['code']) ?>><?= e($combo['name'] . ' · ' . (int) $combo['min_people'] . '–' . (int) $combo['max_people'] . ' người · ' . format_money($combo['price'])) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <span class="hint">Đặt trước combo được tính là đặt tiệc, cọc tối thiểu 20% giá combo.</span>
+                </div>
+                <div class="field">
                     <label for="special_requests">Yêu cầu đặc biệt</label>
                     <textarea id="special_requests" name="special_requests" rows="3" maxlength="500" placeholder="Không hành, cần ghế trẻ em, tổ chức sinh nhật..."><?= e($noteValue) ?></textarea>
                 </div>
@@ -118,11 +130,12 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
             </dl>
             <div class="booking-summary__deposit">
                 <span>Đặt cọc dự kiến</span>
-                <strong id="depositPreview">0 ₫</strong>
-                <small>40.000 ₫/khách, tối thiểu 200.000 ₫, tối đa 500.000 ₫, áp dụng cho tiệc hoặc nhóm từ 6 khách. Sau khi gửi, bạn thanh toán cọc ở mục “Đặt bàn của tôi”.</small>
+                <strong id="depositPreview" aria-live="polite">—</strong>
+                <ul class="booking-summary__breakdown" id="depositBreakdown" hidden></ul>
+                <small id="depositNote">Tiền cọc được trừ vào hoá đơn bữa ăn. Trợ lý AI cũng áp dụng cùng mức cọc này.</small>
             </div>
             <ul class="booking-summary__policy">
-                <li><i data-lucide="clock" aria-hidden="true"></i> Bàn thường không cần cọc.</li>
+                <li><i data-lucide="clock" aria-hidden="true"></i> Hủy trước 24 giờ được hoàn 100% tiền cọc.</li>
                 <li><i data-lucide="shield-check" aria-hidden="true"></i> Hệ thống kiểm tra trùng bàn khi gửi.</li>
                 <li><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Cần gợi ý món? <a href="<?= url('/ai') ?>">Hỏi trợ lý AI</a>.</li>
             </ul>
@@ -145,8 +158,6 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
 
     function summary() {
         var n = Math.max(0, Math.min(20, parseInt(party.value, 10) || 0));
-        var deposit = (type() === 'party' || n >= 6) ? Math.min(500000, Math.max(200000, n * 40000)) : 0;
-        document.getElementById('depositPreview').textContent = money(deposit);
         sum('type', type() === 'party' ? 'Tiệc/đoàn' : 'Bàn thường');
         sum('date', date.value ? date.value.split('-').reverse().join('/') : '—');
         sum('time', start.value && end.value ? start.value + ' – ' + end.value : '—');
@@ -156,8 +167,38 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
         sum('tables', picked.length ? picked.join(', ') : 'Tự xếp');
     }
 
+    // Tiền cọc do máy chủ tính, đúng bằng số sẽ ghi vào đơn.
+    var quoteTimer, quoteNo = 0;
+    var preview = document.getElementById('depositPreview'), breakdown = document.getElementById('depositBreakdown');
+    function loadQuote() {
+        clearTimeout(quoteTimer);
+        quoteTimer = setTimeout(function () {
+            var no = ++quoteNo;
+            var data = new FormData(form);
+            data.delete('csrf_token');
+            data.delete('special_requests');
+            fetch('<?= url('/bookings/quote') ?>?' + new URLSearchParams(data), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (q) {
+                    if (no !== quoteNo) return;
+                    preview.textContent = q.success ? (q.amount > 0 ? money(q.amount) : 'Không cần cọc') : '—';
+                    breakdown.replaceChildren();
+                    (q.success ? q.breakdown.map(function (b) { return b.label + ': ' + money(b.amount); }) : [q.error]).forEach(function (text) {
+                        var li = document.createElement('li');
+                        li.textContent = text;
+                        breakdown.appendChild(li);
+                    });
+                    breakdown.hidden = !breakdown.children.length;
+                })
+                .catch(function () { if (no === quoteNo) { preview.textContent = '—'; breakdown.hidden = true; } });
+        }, 300);
+    }
+
     function filterZone() {
-        chips.forEach(function (c) { c.hidden = zone.value !== '' && c.dataset.zone !== zone.value; });
+        chips.forEach(function (c) {
+            c.hidden = zone.value !== '' && c.dataset.zone !== zone.value;
+            if (c.hidden) c.querySelector('input').checked = false;
+        });
     }
 
     var timer;
@@ -185,6 +226,7 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
                     });
                     status.textContent = count + ' bàn còn trống trong khung giờ này. Bỏ trống để hệ thống tự xếp bàn.';
                     summary();
+                    loadQuote();
                 })
                 .catch(function () { status.textContent = 'Không kiểm tra được bàn trống, bạn vẫn có thể gửi yêu cầu.'; });
         }, 250);
@@ -194,10 +236,12 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
         if (e.target === zone) filterZone();
         if ([date, start, end].indexOf(e.target) !== -1) loadAvailability();
         summary();
+        loadQuote();
     });
-    party.addEventListener('input', summary);
+    party.addEventListener('input', function () { summary(); loadQuote(); });
     filterZone();
     summary();
+    loadQuote();
     loadAvailability();
 })();
 </script>

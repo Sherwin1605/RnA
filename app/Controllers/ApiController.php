@@ -12,10 +12,12 @@ use App\Core\Env;
 use App\Core\Flash;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\TextSearch;
 use App\Core\Validator;
 use App\Services\AiService;
 use App\Services\BookingException;
 use App\Services\BookingService;
+use App\Services\PaymentService;
 use App\Services\ReportService;
 use App\Services\SepayService;
 
@@ -152,9 +154,8 @@ final class ApiController
                 $sql = 'SELECT m.*, c.name AS category_name FROM menu_items m LEFT JOIN menu_categories c ON c.id = m.category_id WHERE m.is_active = 1';
         $params = [];
         if ($q !== '') {
-            $sql .= ' AND (m.name LIKE %s OR m.description LIKE %s)';
-            $params[] = '%' . $q . '%';
-            $params[] = '%' . $q . '%';
+            [$match, $params] = TextSearch::where(['m.name', 'm.description'], $q);
+            $sql .= ' AND ' . $match;
         }
         if ($categoryId > 0) {
             $sql .= ' AND m.category_id = %s';
@@ -261,10 +262,14 @@ final class ApiController
         if ($booking === null) {
             Response::json(['success' => false, 'error' => 'Booking not found.'], 404);
         }
-        if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
-            Response::json(['success' => false, 'error' => 'Booking cannot be cancelled.'], 409);
+        try {
+            $outcome = BookingService::cancel((int) $id, (int) $user['id'], 'Khách hủy qua API');
+        } catch (BookingException $e) {
+            Response::json(['success' => false, 'error' => $e->getMessage()], 409);
         }
-        Database::execute('UPDATE reservations SET status = %s, cancel_reason = %s WHERE id = %s', ['cancelled', 'Khách hủy qua API', (int) $id]);
+        if ($outcome !== 'cancelled') {
+            Response::json(['success' => true, 'data' => ['id' => (int) $id, 'status' => $booking['status'], 'cancel_request' => 'awaiting_approval']], 202);
+        }
         Response::json(['success' => true, 'data' => ['id' => (int) $id, 'status' => 'cancelled']]);
     }
 
@@ -446,7 +451,7 @@ final class ApiController
         if (!in_array($status, ['pending', 'confirmed', 'preparing', 'served', 'completed', 'cancelled'], true)) {
             Response::json(['success' => false, 'error' => 'Invalid status.'], 422);
         }
-        Database::execute('UPDATE orders SET status = %s WHERE id = %s', [$status, (int) $id]);
+        PaymentService::changeOrderStatus((int) $id, $status);
         Response::json(['success' => true, 'data' => ['id' => (int) $id, 'status' => $status]]);
     }
 

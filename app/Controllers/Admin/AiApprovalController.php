@@ -96,7 +96,7 @@ final class AiApprovalController extends Controller
         }
         $code = $res['data']['reservation_code'] ?? ('#' . $id);
         $this->audit('ai_hitl.approve', 'ai_action_requests', (int) $id, null, ['note' => $note, 'result' => $res['data'] ?? []]);
-        Flash::set('success', 'Đã phê duyệt yêu cầu! Đơn đặt bàn đã được ghi nhận chính thức (mã ' . $code . ').');
+        Flash::set('success', 'Đã phê duyệt yêu cầu cho đơn ' . $code . '.');
         Response::redirect('/admin/ai-approvals');
     }
 
@@ -111,7 +111,7 @@ final class AiApprovalController extends Controller
             Response::redirect('/admin/ai-approvals');
         }
         $this->audit('ai_hitl.reject', 'ai_action_requests', (int) $id, null, ['note' => $note]);
-        Flash::set('success', 'Đã từ chối yêu cầu AI và thông báo lại trong khung chat của khách.');
+        Flash::set('success', 'Đã từ chối yêu cầu và báo lại cho khách.');
         Response::redirect('/admin/ai-approvals');
     }
 

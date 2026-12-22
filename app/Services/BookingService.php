@@ -68,6 +68,17 @@ final class BookingService
 
         $tableIds = array_filter((array) ($data['table_ids'] ?? []), 'is_numeric');
 
+        $combo = null;
+        $comboCode = $text('combo_code');
+        if ($comboCode !== '') {
+            $combo = Database::fetchOne('SELECT code, name, price FROM combos WHERE UPPER(code) = UPPER(%s) AND is_active = 1', [$comboCode]);
+            if ($combo === null) {
+                $errors['combo_code'][] = 'Combo đã chọn không còn phục vụ, vui lòng chọn combo khác.';
+            } else {
+                $type = 'party'; // Đặt trước combo là đặt tiệc, giống Trợ lý AI.
+            }
+        }
+
         return [
             'errors' => $errors,
             'booking' => [
@@ -78,7 +89,8 @@ final class BookingService
                 'end' => ($end ?? '00:00') . ':00',
                 'zone_id' => (int) $text('zone_id') ?: null,
                 'table_ids' => array_values(array_unique(array_map('intval', $tableIds))),
-                'special_requests' => $text('special_requests') !== '' ? $text('special_requests') : null,
+                'combo' => $combo,
+                'special_requests' => self::withComboNote($text('special_requests'), $combo),
             ],
         ];
     }
@@ -94,13 +106,9 @@ final class BookingService
     public static function create(int $customerId, int $userId, array $booking): array
     {
         return Database::transaction(static function () use ($customerId, $userId, $booking): array {
-            $tables = Database::fetchAll('SELECT id, table_no, capacity, zone_id FROM tables WHERE is_active = 1 ORDER BY id FOR UPDATE');
-            $busy = self::busyTableIds($booking['date'], $booking['start'], $booking['end'], $userId);
-            $tableIds = $booking['table_ids'] !== []
-                ? self::checkChosenTables($tables, $busy, $booking['table_ids'], $booking['party_size'])
-                : self::autoSelectTables($tables, $busy, $booking['party_size']);
-
-            $deposit = self::depositFor($booking['party_size'], $booking['type']);
+            Database::fetchAll('SELECT id FROM tables WHERE is_active = 1 ORDER BY id FOR UPDATE');
+            ['table_ids' => $tableIds, 'zone_id' => $zoneId, 'deposit' => $quote] = self::plan($userId, $booking);
+            $deposit = $quote['amount'];
             $code = self::uniqueCode();
             Database::execute(
                 'INSERT INTO reservations (code, customer_id, staff_id, reservation_type, title, party_size,
@@ -108,7 +116,7 @@ final class BookingService
                  VALUES (%s, %s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s)',
                 [
                     $code, $customerId, $booking['type'], 'Đặt bàn/tiệc trực tuyến', $booking['party_size'],
-                    $booking['date'], $booking['start'], $booking['end'], $booking['zone_id'], $booking['special_requests'],
+                    $booking['date'], $booking['start'], $booking['end'], $zoneId, $booking['special_requests'],
                     $deposit, 'pending', $userId,
                 ],
             );
@@ -133,6 +141,137 @@ final class BookingService
 
             return ['id' => $reservationId, 'code' => $code, 'deposit' => $deposit];
         });
+    }
+
+    /**
+     * Chọn bàn và tính cọc cho đơn đã qua validate(). Form dùng để báo giá trước khi gửi,
+     * create() dùng để ghi đơn, nên số tiền khách thấy và số tiền ghi là một.
+     *
+     * @param array<string, mixed> $booking
+     * @return array{table_ids: list<int>, zone_id: ?int, deposit: array{amount: float, breakdown: list<array{label: string, amount: int}>}}
+     * @throws BookingException
+     */
+    public static function plan(int $userId, array $booking): array
+    {
+        $tables = Database::fetchAll(
+            "SELECT t.id, t.table_no, t.capacity, t.zone_id, COALESCE(z.name, '') AS zone_name
+             FROM tables t LEFT JOIN zones z ON z.id = t.zone_id WHERE t.is_active = 1 ORDER BY t.id",
+        );
+        $busy = self::busyTableIds($booking['date'], $booking['start'], $booking['end'], $userId);
+        $tableIds = $booking['table_ids'] !== []
+            ? self::checkChosenTables($tables, $busy, $booking['table_ids'], $booking['party_size'])
+            : self::autoSelectTables($tables, $busy, $booking['party_size'], $booking['zone_id']);
+
+        $picked = array_values(array_filter($tables, static fn (array $t): bool => in_array((int) $t['id'], $tableIds, true)));
+        $zoneIds = array_unique(array_map(static fn (array $t): int => (int) $t['zone_id'], $picked));
+
+        return [
+            'table_ids' => $tableIds,
+            'zone_id' => count($zoneIds) === 1 ? (reset($zoneIds) ?: null) : null,
+            'deposit' => DepositPolicy::quote(
+                $booking['type'],
+                $booking['party_size'],
+                $booking['date'],
+                $booking['start'],
+                implode(' ', array_column($picked, 'zone_name')),
+                (float) ($booking['combo']['price'] ?? 0),
+            ),
+        ];
+    }
+
+    /**
+     * Khách hủy đơn. Đơn chưa đóng cọc hủy ngay; đơn đã đóng cọc chuyển quản lý duyệt hoàn tiền
+     * ở trang Duyệt đặt bàn AI, giống khi khách hủy qua Trợ lý AI.
+     *
+     * @return string 'cancelled' hoặc 'awaiting_approval'
+     * @throws BookingException
+     */
+    public static function cancel(int $reservationId, int $userId, string $reason): string
+    {
+        return Database::transaction(static function () use ($reservationId, $userId, $reason): string {
+            // Khoá đơn để tiền cọc vừa về và lệnh hủy không ghi chồng lên nhau.
+            $row = Database::fetchOne('SELECT * FROM reservations WHERE id = %s FOR UPDATE', [$reservationId]);
+            if ($row === null || !in_array($row['status'], ['pending', 'confirmed'], true)) {
+                throw BookingException::conflict('Chỉ có thể hủy đặt bàn/tiệc ở trạng thái chờ hoặc đã xác nhận.');
+            }
+
+            $paid = (float) $row['deposit_paid'];
+            if ($paid <= 0) {
+                Database::execute('UPDATE reservations SET status = %s, cancel_reason = %s WHERE id = %s', ['cancelled', $reason, $reservationId]);
+                self::notify($userId, $reservationId, 'Hủy đặt bàn/tiệc', 'Yêu cầu hủy đã được ghi nhận.');
+                return 'cancelled';
+            }
+
+            if (self::hasPendingCancel($reservationId)) {
+                return 'awaiting_approval';
+            }
+            $zone = Database::fetchValue('SELECT name FROM zones WHERE id = %s', [$row['zone_id']], 'Linh hoạt');
+            Database::execute(
+                "INSERT INTO ai_action_requests (action_code, user_id, customer_id, action_type, permission_tier, status,
+                    requires_admin_approval, guardrail_reasons, payload, deposit_amount, paid_amount, expires_at)
+                 VALUES (%s, %s, %s, 'cancel_booking', 'hitl_admin_write', 'awaiting_admin_approval', 1, %s, %s, %s, %s, NOW() + INTERVAL '24 hours')",
+                [
+                    'AIACT' . date('ymd') . strtoupper(bin2hex(random_bytes(3))), $userId, (int) $row['customer_id'],
+                    json_encode([[
+                        'code' => 'paid_booking_cancellation',
+                        'label' => 'Hoàn/bảo lưu cọc ' . number_format($paid, 0, ',', '.') . ' ₫',
+                        'detail' => 'Đơn đã thanh toán tiền cọc cần Quản lý xác nhận hoàn cọc hoặc bảo lưu theo chính sách.',
+                    ]], JSON_UNESCAPED_UNICODE),
+                    json_encode([
+                        'reservation_id' => $reservationId,
+                        'reservation_code' => (string) $row['code'],
+                        'reservation_date' => (string) $row['reservation_date'],
+                        'start_time' => substr((string) $row['start_time'], 0, 5),
+                        'party_size' => (int) $row['party_size'],
+                        'zone_name' => (string) $zone,
+                        'deposit_paid' => (int) round($paid),
+                        'cancel_reason' => $reason,
+                    ], JSON_UNESCAPED_UNICODE),
+                    $row['deposit_amount'], $paid,
+                ],
+            );
+            self::notify($userId, $reservationId, 'Đã nhận yêu cầu hủy', 'Đơn đã đóng cọc nên quản lý sẽ duyệt hủy và hoàn cọc theo chính sách.');
+
+            return 'awaiting_approval';
+        });
+    }
+
+    public static function hasPendingCancel(int $reservationId): bool
+    {
+        return Database::fetchValue(
+            "SELECT 1 FROM ai_action_requests WHERE action_type = 'cancel_booking' AND status = 'awaiting_admin_approval'
+             AND payload->>'reservation_id' = %s LIMIT 1",
+            [(string) $reservationId],
+        ) !== null;
+    }
+
+    /** Mức hoàn cọc theo chính sách, tính từ lúc khách yêu cầu hủy đến giờ hẹn. */
+    public static function refundPolicy(string $requestedAt, string $date, string $start): string
+    {
+        $hours = (strtotime($date . ' ' . $start) - strtotime($requestedAt)) / 3600;
+
+        return match (true) {
+            $hours >= 24 => 'Hoàn 100% (hủy trước giờ hẹn từ 24 giờ).',
+            $hours >= 6 => 'Bảo lưu 100% trong 30 ngày hoặc hoàn 50% (hủy trước giờ hẹn 6 đến dưới 24 giờ).',
+            default => 'Không hoàn (hủy trước giờ hẹn dưới 6 giờ).',
+        };
+    }
+
+    private static function notify(int $userId, int $reservationId, string $subject, string $body): void
+    {
+        Database::execute(
+            'INSERT INTO notifications (user_id, reservation_id, channel, subject, body, status) VALUES (%s, %s, %s, %s, %s, %s)',
+            [$userId, $reservationId, 'in_app', $subject, $body, 'sent'],
+        );
+    }
+
+    /** @param array<string, mixed>|null $combo */
+    private static function withComboNote(string $note, ?array $combo): ?string
+    {
+        if ($combo !== null && !str_contains($note, (string) $combo['code'])) {
+            $note = trim('Đặt kèm combo ' . $combo['code'] . ' – ' . $combo['name'] . '. ' . $note);
+        }
+        return $note !== '' ? $note : null;
     }
 
     /**
@@ -200,22 +339,26 @@ final class BookingService
 
     /**
      * Bàn nhỏ nhất vừa đủ; nếu không có thì ghép các bàn trống theo khu vực.
+     * Khách chọn khu vực thì chỉ xếp trong khu vực đó; không chọn thì Phòng VIP xếp sau cùng
+     * vì có mức cọc tối thiểu riêng.
      *
      * @param list<array<string, mixed>> $tables
      * @param list<int> $busy
      * @return list<int>
      */
-    private static function autoSelectTables(array $tables, array $busy, int $partySize): array
+    private static function autoSelectTables(array $tables, array $busy, int $partySize, ?int $zoneId): array
     {
-        $free = array_values(array_filter($tables, static fn (array $t): bool => !in_array((int) $t['id'], $busy, true)));
+        $free = array_values(array_filter($tables, static fn (array $t): bool => !in_array((int) $t['id'], $busy, true)
+            && ($zoneId === null || (int) $t['zone_id'] === $zoneId)));
+        $vip = static fn (array $t): int => DepositPolicy::isVipZone((string) $t['zone_name']) ? 1 : 0;
 
         $single = array_filter($free, static fn (array $t): bool => (int) $t['capacity'] >= $partySize);
-        usort($single, static fn (array $a, array $b): int => [(int) $a['capacity'], $a['table_no']] <=> [(int) $b['capacity'], $b['table_no']]);
+        usort($single, static fn (array $a, array $b): int => [$vip($a), (int) $a['capacity'], $a['table_no']] <=> [$vip($b), (int) $b['capacity'], $b['table_no']]);
         if ($single !== []) {
             return [(int) $single[0]['id']];
         }
 
-        usort($free, static fn (array $a, array $b): int => [(int) $a['zone_id'], -(int) $a['capacity'], $a['table_no']] <=> [(int) $b['zone_id'], -(int) $b['capacity'], $b['table_no']]);
+        usort($free, static fn (array $a, array $b): int => [$vip($a), (int) $a['zone_id'], -(int) $a['capacity'], $a['table_no']] <=> [$vip($b), (int) $b['zone_id'], -(int) $b['capacity'], $b['table_no']]);
         $selected = [];
         $seats = 0;
         foreach ($free as $table) {
@@ -225,16 +368,7 @@ final class BookingService
                 return $selected;
             }
         }
-        throw BookingException::conflict('Không còn bàn phù hợp cho khung giờ này, vui lòng chọn giờ khác.');
-    }
-
-    private static function depositFor(int $partySize, string $type): float
-    {
-        // Tiệc hoặc từ 6 khách: cọc 40.000 ₫/khách, tối thiểu 200.000 ₫, tối đa 500.000 ₫.
-        if ($type === 'party' || $partySize >= 6) {
-            return (float) min(500000, max(200000, $partySize * 40000));
-        }
-        return 0.0;
+        throw BookingException::conflict('Không còn bàn phù hợp cho khung giờ này, vui lòng chọn giờ' . ($zoneId !== null ? ' hoặc khu vực' : '') . ' khác.');
     }
 
     private static function uniqueCode(): string

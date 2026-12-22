@@ -57,15 +57,11 @@ def connection_kwargs() -> dict[str, Any]:
 
 def get_conn(autocommit: bool = False) -> psycopg.Connection[dict[str, Any]]:
     kwargs = connection_kwargs()
-    if "conninfo" in kwargs:
-        conn = psycopg.connect(
-            kwargs["conninfo"],
-            row_factory=dict_row,
-            connect_timeout=kwargs["connect_timeout"],
-            autocommit=autocommit,
-        )
-    else:
-        conn = psycopg.connect(autocommit=autocommit, **kwargs)
+    conn = psycopg.connect(kwargs.pop("conninfo", ""), autocommit=True, **kwargs)
+    # Cột TIMESTAMP không kèm múi giờ, nên NOW() phải cùng giờ với phía PHP (app/Core/Database.php).
+    # Chạy ở chế độ autocommit để rollback về sau không hoàn tác thiết lập này.
+    conn.execute("SET TIME ZONE 'Asia/Ho_Chi_Minh'")
+    conn.autocommit = autocommit
     return conn
 
 

@@ -334,6 +334,7 @@
 .booking-summary__title { font-family: var(--font-display); font-size: var(--fs-xl); margin: 0; }
 .booking-summary__deposit { display: grid; gap: 4px; padding: var(--sp-4); border-radius: var(--r-md); background: var(--forest); color: var(--paper); }
 .booking-summary__deposit strong { font-family: var(--font-display); font-size: var(--fs-2xl); color: var(--saffron); }
+.booking-summary__breakdown { margin: 0; padding-left: 1.1em; font-size: var(--fs-xs); line-height: 1.5; }
 .booking-summary__deposit small { color: rgba(245, 238, 226, .8); font-size: var(--fs-xs); line-height: 1.5; }
 .booking-summary__policy { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-soft); }
 .booking-summary__policy li { display: flex; gap: var(--sp-2); align-items: center; }
@@ -830,6 +831,11 @@ html.ai-drawer-open, html.ai-drawer-open body { overflow: hidden; }
     .hero-ai-bar__icon { display: none; }
     .ai-fab-wrap { right: 14px; bottom: 14px; }
     .ai-fab-teaser { display: none; }
+    /* Chỉ còn biểu tượng để không che giá món và nút đặt; kéo xuống thì ẩn (header.js). */
+    .ai-fab { padding: 8px; }
+    .ai-fab__text { display: none; }
+    .ai-fab { transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease), visibility var(--dur); }
+    .ai-fab.is-tucked:not(:focus-visible) { transform: translateY(90px); opacity: 0; visibility: hidden; }
     .ai-drawer { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; }
     .btn-ra--ai-pill span { display: none; }
 }

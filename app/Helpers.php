@@ -51,10 +51,22 @@ if (!function_exists('url')) {
     }
 }
 
+if (!function_exists('versioned_url')) {
+    /**
+     * URL tệp tĩnh kèm ?v=<thời điểm sửa tệp>: Caddyfile cho trình duyệt nhớ địa chỉ có ?v= trong
+     * một năm, tệp đổi thì địa chỉ đổi theo nên khách luôn nhận bản mới.
+     */
+    function versioned_url(string $publicPath): string
+    {
+        $modified = @filemtime(ROOT . '/public' . $publicPath);
+        return url($publicPath) . ($modified !== false ? '?v=' . base_convert((string) $modified, 10, 36) : '');
+    }
+}
+
 if (!function_exists('asset')) {
     function asset(string $path): string
     {
-        return url('assets/' . ltrim($path, '/'));
+        return versioned_url('/assets/' . ltrim($path, '/'));
     }
 }
 
@@ -282,7 +294,7 @@ if (!function_exists('dish_image')) {
             }
             $relative = '/' . ltrim($imagePath, '/');
             if (is_file(ROOT . '/public' . $relative)) {
-                return url($relative);
+                return versioned_url($relative);
             }
         }
         return asset($fallback);

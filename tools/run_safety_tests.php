@@ -240,4 +240,153 @@ check('TCS-23', 'Phân quyền', 'Form và danh sách của quản lý không đ
 $badRole = form('/admin/staff', $newStaff('z', 999999), $admin);
 check('TCS-24', 'Phân quyền', 'Vai trò không tồn tại bị từ chối', 'quay lại form, không tạo', $badRole['code'] === 302 && $hasUser('z') === 0, 'code=' . $badRole['code']);
 
+// ---- Tiền cọc dùng chung, hủy đơn đã cọc, doanh thu -------------------------
+require_once ROOT . '/vendor/autoload.php';
+
+// TCS-25: cùng đầu vào thì PHP (form web) và Python (Trợ lý AI) ra cùng số tiền cọc
+$cases = [];
+foreach (['table', 'party'] as $type) foreach ([1, 3, 4, 5, 6, 10, 12, 20] as $guests)
+    foreach (['2027-03-04', '2027-03-05', '2027-03-06', '2027-03-07', '2027-03-08'] as $d) foreach (['17:59', '18:00', '20:30', '20:31'] as $t)
+        foreach (['Trong nhà', 'Private room'] as $zone) foreach ([0, 599000, 1002500, 2990000, 9000000] as $price)
+            $cases[] = [$type, $guests, $d, $t, $zone, $price];
+$py = proc_open(['python3', '-c', 'import json,sys;sys.path.insert(0,"backend");import guardrails as g
+print(json.dumps([(lambda q:[int(q["deposit_amount"]),[b["amount"] for b in q["breakdown"]]])(g.calculate_deposit_quote(reservation_type=c[0],party_size=c[1],reservation_date=c[2],start_time=c[3],zone_name=c[4],combo_price=c[5])) for c in json.load(sys.stdin)]))'],
+    [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $io, ROOT);
+fwrite($io[0], json_encode($cases));
+fclose($io[0]);
+$want = json_decode((string) stream_get_contents($io[1]), true);
+proc_close($py);
+$diff = [];
+if (class_exists(App\Services\DepositPolicy::class)) {
+    foreach ($cases as $i => $c) {
+        $q = App\Services\DepositPolicy::quote(...$c);
+        if ([(int) $q['amount'], array_column($q['breakdown'], 'amount')] !== ($want[$i] ?? null)) $diff[] = [$c, $q['amount'], $want[$i] ?? null];
+    }
+}
+check('TCS-25', 'Tiền cọc', 'Form web và Trợ lý AI tính cùng mức cọc (' . count($cases) . ' tình huống)', '0 khác biệt',
+    class_exists(App\Services\DepositPolicy::class) && count((array) $want) === count($cases) && $diff === [], count($diff) . ' khác: ' . json_encode(array_slice($diff, 0, 2)));
+
+// TCS-26..29: đặt qua form thật
+$reset = static function () use ($customer): void {
+    db()->exec("DELETE FROM reservations WHERE special_requests LIKE '%TCS%'");
+    db()->exec("DELETE FROM ai_action_requests WHERE action_type = 'cancel_booking' AND payload->>'cancel_reason' LIKE 'Khách hủy qua%'");
+};
+register_shutdown_function($reset);
+$reset();
+$sat = (new DateTime($day))->modify('next saturday')->format('Y-m-d');
+$zones = db()->query('SELECT name, id FROM zones')->fetchAll(PDO::FETCH_KEY_PAIR);
+$last = static fn (): array => db()->query("SELECT r.*, (SELECT string_agg(DISTINCT z.name, ',') FROM reservation_tables rt JOIN tables t ON t.id = rt.table_id JOIN zones z ON z.id = t.zone_id WHERE rt.reservation_id = r.id) AS zones
+    FROM reservations r WHERE special_requests LIKE '%TCS%' ORDER BY id DESC LIMIT 1")->fetch() ?: [];
+form('/bookings', $booking(['reservation_date' => $sat, 'start_time' => '19:00', 'end_time' => '21:00', 'party_size' => 4]), $customer);
+$r = $last();
+check('TCS-26', 'Tiền cọc', 'Web: 4 khách tối thứ Bảy, không chọn khu vực', 'cọc 100.000, không tự xếp vào phòng VIP',
+    (float) ($r['deposit_amount'] ?? 0) === 100000.0 && ($r['zones'] ?? 'Private room') !== 'Private room', json_encode($r));
+$reset();
+form('/bookings', $booking(['party_size' => 2, 'zone_id' => $zones['Private room']]), $customer);
+$r = $last();
+check('TCS-27', 'Tiền cọc', 'Web: chọn Phòng VIP thì xếp đúng khu vực và cọc tối thiểu 500.000', '500.000, Private room',
+    (float) ($r['deposit_amount'] ?? 0) === 500000.0 && ($r['zones'] ?? '') === 'Private room', json_encode($r));
+$reset();
+$combo = db()->query('SELECT code, name, price FROM combos WHERE is_active = 1 ORDER BY price DESC LIMIT 1')->fetch();
+$quote = req('GET', '/bookings/quote?' . http_build_query(['reservation_type' => 'table', 'party_size' => 4, 'reservation_date' => $day, 'start_time' => '12:00', 'end_time' => '14:00', 'combo_code' => $combo['code']]), null, $customer['jar']);
+form('/bookings', $booking(['party_size' => 4, 'start_time' => '12:00', 'end_time' => '14:00', 'combo_code' => $combo['code']]), $customer);
+$r = $last();
+$expect = max(200000.0, min(1000000.0, round((float) $combo['price'] * 0.2, -3)));
+check('TCS-28', 'Tiền cọc', 'Web: đặt kèm combo cọc 20% giá combo, báo giá trước khi gửi khớp đơn', (string) $expect . ', ghi mã combo vào đơn',
+    (float) ($r['deposit_amount'] ?? 0) === $expect && (float) ($quote['json']['amount'] ?? -1) === $expect && str_contains((string) ($r['special_requests'] ?? ''), $combo['code']),
+    json_encode($r) . ' quote=' . $quote['raw']);
+$reset();
+form('/bookings', $booking(['party_size' => 2, 'combo_code' => 'KHONGCO']), $customer);
+check('TCS-29', 'Tiền cọc', 'Mã combo không tồn tại bị từ chối', 'không tạo đơn', $last() === [], json_encode($last()));
+
+// TCS-30..33: hủy đơn
+$paidBooking = static function () use ($reset, $booking, $customer, $last): int {
+    $reset();
+    form('/bookings', $booking(['reservation_type' => 'party', 'party_size' => 6]), $customer);
+    $id = (int) ($last()['id'] ?? 0);
+    db()->exec('UPDATE reservations SET deposit_paid = deposit_amount, status = \'confirmed\' WHERE id = ' . $id);
+    return $id;
+};
+$cancelReqs = static fn (int $id): array => db()->query("SELECT id, status, requires_admin_approval, paid_amount FROM ai_action_requests WHERE action_type = 'cancel_booking' AND payload->>'reservation_id' = '$id'")->fetchAll();
+$statusOf = static fn (int $id): string => (string) scalar('SELECT status FROM reservations WHERE id = ?', [$id]);
+$bid = $paidBooking();
+form('/bookings/' . $bid . '/cancel', [], $customer);
+form('/bookings/' . $bid . '/cancel', [], $customer);
+$reqs = $cancelReqs($bid);
+$mine = page('/bookings', $customer['jar']);
+check('TCS-30', 'Hủy đơn', 'Web: hủy đơn đã cọc tạo đúng một yêu cầu chờ quản lý, đơn chưa hủy ngay', '1 yêu cầu awaiting_admin_approval, đơn confirmed, trang của khách báo đang chờ',
+    count($reqs) === 1 && $reqs[0]['status'] === 'awaiting_admin_approval' && (float) $reqs[0]['paid_amount'] > 0 && $statusOf($bid) === 'confirmed' && str_contains($mine['raw'], 'Đang chờ duyệt hủy'),
+    json_encode($reqs) . ' ' . $statusOf($bid));
+$list = page('/admin/ai-approvals', $admin['jar']);
+$aid = (int) ($reqs[0]['id'] ?? 0);
+form('/admin/ai-approvals/' . $aid . '/reject', ['review_note' => 'Giữ đơn'], $admin);
+$afterReject = $statusOf($bid);
+$note = (string) scalar('SELECT body FROM notifications WHERE reservation_id = ? ORDER BY id DESC LIMIT 1', [$bid]);
+form('/bookings/' . $bid . '/cancel', [], $customer);
+$aid2 = (int) (array_values(array_filter($cancelReqs($bid), static fn (array $q): bool => $q['status'] === 'awaiting_admin_approval'))[0]['id'] ?? 0);
+form('/admin/ai-approvals/' . $aid2 . '/approve', ['review_note' => 'Hoàn 100%'], $admin);
+check('TCS-31', 'Hủy đơn', 'Quản lý từ chối thì giữ đơn và báo khách; duyệt thì đơn được hủy', 'confirmed, có thông báo, rồi cancelled; trang duyệt gợi ý mức hoàn',
+    $aid > 0 && $afterReject === 'confirmed' && str_contains($note, 'Giữ đơn') && $statusOf($bid) === 'cancelled' && str_contains($list['raw'], 'Hoàn 100%') && !str_contains($list['raw'], 'Warning'),
+    $afterReject . ' / ' . $note . ' / ' . $statusOf($bid));
+$bid = $paidBooking();
+$api = req('POST', '/api/bookings/' . $bid . '/cancel', [], $customer['jar'], $customer['csrf']);
+check('TCS-32', 'Hủy đơn', 'API: hủy đơn đã cọc cũng phải chờ duyệt', '202, 1 yêu cầu, đơn confirmed', $api['code'] === 202 && count($cancelReqs($bid)) === 1 && $statusOf($bid) === 'confirmed', $api['code'] . ' ' . $api['raw']);
+$reset();
+form('/bookings', $booking([]), $customer);
+$bid = (int) ($last()['id'] ?? 0);
+$created = (string) ($last()['created_at'] ?? '2000-01-01');
+form('/bookings/' . $bid . '/cancel', [], $customer);
+check('TCS-33', 'Hủy đơn', 'Đơn chưa cọc vẫn hủy ngay', 'cancelled, không có yêu cầu chờ', $bid > 0 && $statusOf($bid) === 'cancelled' && $cancelReqs($bid) === [], $statusOf($bid));
+$vnNow = new DateTimeImmutable('now', new DateTimeZone('Asia/Ho_Chi_Minh'));
+$gap = abs($vnNow->getTimestamp() - (new DateTimeImmutable($created, new DateTimeZone('Asia/Ho_Chi_Minh')))->getTimestamp());
+check('TCS-34', 'Giờ Việt Nam', 'Giờ tạo đơn trong CSDL là giờ Việt Nam', 'lệch dưới 5 phút', $gap < 300, 'created_at=' . $created . ' lệch ' . $gap . 's');
+
+// TCS-35..37: doanh thu
+$summary = static fn (): float => (float) (req('GET', '/api/admin/summary', null, $admin['jar'])['json']['data']['revenue_today'] ?? -1);
+$cust = (int) scalar('SELECT id FROM customers WHERE user_id = ?', [(int) $customer['me']['id']]);
+$mkOrder = static fn (string $code, ?int $res = null): int => (int) scalar("INSERT INTO orders (code, customer_id, reservation_id, status, subtotal, total) VALUES (?, ?, ?, 'served', 900000, 900000) RETURNING id", [$code, $cust, $res]);
+$dropOrders = static fn () => db()->exec("DELETE FROM orders WHERE code LIKE 'TCS-%'");
+$dropOrders();
+register_shutdown_function($dropOrders);
+$before = $summary();
+$oid = $mkOrder('TCS-O1');
+form('/admin/orders/' . $oid . '/status', ['status' => 'completed'], $admin);
+$once = $summary();
+form('/admin/orders/' . $oid . '/status', ['status' => 'completed'], $admin);
+$twice = $summary();
+check('TCS-35', 'Doanh thu', 'Hoàn thành đơn ghi nhận tiền đúng một lần', '+900.000', $before >= 0 && $once - $before === 900000.0 && $twice === $once, "$before → $once → $twice");
+$oid = $mkOrder('TCS-O2');
+req('POST', '/api/admin/orders/' . $oid . '/status', ['status' => 'completed'], $admin['jar'], $admin['csrf']);
+$viaApi = $summary();
+check('TCS-36', 'Doanh thu', 'Hoàn thành đơn qua API cũng ghi nhận tiền', '+900.000', $viaApi - $twice === 900000.0, "$twice → $viaApi");
+$bid = $paidBooking();
+$dep = (float) scalar('SELECT deposit_paid FROM reservations WHERE id = ?', [$bid]);
+db()->exec("UPDATE payments SET status = 'paid', paid_at = (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh') WHERE reservation_id = $bid");
+$withDep = $summary();
+form('/admin/orders/' . $mkOrder('TCS-O3', $bid) . '/status', ['status' => 'completed'], $admin);
+$total = $summary();
+db()->exec("UPDATE reservations SET status = 'cancelled' WHERE id = $bid");
+check('TCS-37', 'Doanh thu', 'Đơn có cọc: trừ cọc đã thu; cọc của đơn đã hủy không tính doanh thu', 'cọc + phần còn lại = 900.000; hủy thì bớt cọc',
+    $dep > 0 && $withDep - $viaApi === $dep && $total - $viaApi === 900000.0 && $total - $summary() === $dep, "cọc=$dep, $viaApi → $withDep → $total → " . $summary());
+
+// TCS-38..40: tìm món, ảnh
+$names = static fn (string $q): array => array_column(req('GET', '/api/menu?q=' . urlencode($q))['json']['data'] ?? [], 'name');
+$plain = $names('pho bo');
+$web = page('/menu?q=' . urlencode('PHO BO'));
+check('TCS-38', 'Tìm món', 'Gõ không dấu vẫn ra món', '"pho bo" ra Phở bò ở API và trang thực đơn',
+    $plain !== [] && count(array_filter($plain, static fn (string $n): bool => str_contains(mb_strtolower($n), 'phở bò'))) > 0 && str_contains(mb_strtolower($web['raw']), 'phở bò tái'), json_encode(array_slice($plain, 0, 5), JSON_UNESCAPED_UNICODE));
+$exact = $names('bơ');
+check('TCS-39', 'Tìm món', 'Gõ có dấu thì phân biệt dấu; ký tự đặc biệt không gây lỗi', '"bơ" không ra món chỉ có "bò"',
+    !in_array('Phở bò tái', $exact, true) && page('/menu?q=' . urlencode("('%_[\\"))['code'] === 200 && page('/admin/inventory?q=' . urlencode('thit bo'), $admin['jar'])['code'] === 200, json_encode($exact, JSON_UNESCAPED_UNICODE));
+$missing = [];
+$unversioned = 0;
+foreach (['/', '/menu', '/combos', '/login'] as $path) {
+    preg_match_all('#(?:src|href)="[^"]*?(/assets/[^"]+)"#', page($path)['raw'], $m);
+    foreach (array_unique($m[1]) as $asset) {
+        if (!str_contains($asset, '?v=')) $unversioned++;
+        if (!is_file(ROOT . '/public' . strtok($asset, '?'))) $missing[] = $asset;
+    }
+}
+check('TCS-40', 'Ảnh', 'Mọi tệp tĩnh trên trang khách tồn tại và có phiên bản để trình duyệt nhớ lâu', '0 thiếu, 0 không phiên bản', $missing === [] && $unversioned === 0, json_encode($missing) . ' không phiên bản=' . $unversioned);
+
 exit(finish_summary());

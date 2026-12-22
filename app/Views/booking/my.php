@@ -24,7 +24,9 @@
                     $statusCode = (string) ($r['status'] ?? '');
                     $deposit = (float) ($r['deposit_amount'] ?? 0);
                     $paid = (float) ($r['deposit_paid'] ?? 0);
-                    $canPay = $deposit > 0 && $paid < $deposit && !in_array($statusCode, ['cancelled', 'no_show', 'completed'], true);
+                    $cancelPending = !empty($r['cancel_pending']);
+                    $canCancel = !$cancelPending && in_array($statusCode, ['pending', 'confirmed'], true);
+                    $canPay = !$cancelPending && $deposit > 0 && $paid < $deposit && !in_array($statusCode, ['cancelled', 'no_show', 'completed'], true);
                     ?>
                     <article class="panel-ra reservation-card-ra">
                         <header class="reservation-card-ra__head">
@@ -32,7 +34,7 @@
                                 <span class="reservation-card-ra__code"><?= e((string) ($r['code'] ?? '')) ?></span>
                                 <h2 class="reservation-card-ra__date"><?= e(format_date($r['reservation_date'] ?? null)) ?> · <?= e(substr((string) ($r['start_time'] ?? ''), 0, 5)) ?>–<?= e(substr((string) ($r['end_time'] ?? ''), 0, 5)) ?></h2>
                             </div>
-                            <?= status_pill($statusCode) ?>
+                            <?php if (!empty($r['cancel_pending'])): ?><span class="badge-status badge-status--pending">Đang chờ duyệt hủy</span><?php else: ?><?= status_pill($statusCode) ?><?php endif; ?>
                         </header>
                         <dl class="dl-ra">
                             <dt>Hình thức</dt><dd><?= e(status_text((string) ($r['reservation_type'] ?? ''))) ?> · <?= (int) ($r['party_size'] ?? 0) ?> khách</dd>
@@ -45,13 +47,15 @@
                                 <dt>Ghi chú</dt><dd><?= e((string) $r['special_requests']) ?></dd>
                             <?php endif; ?>
                         </dl>
-                        <?php if ($canPay || in_array($statusCode, ['pending', 'confirmed'], true)): ?>
+                        <?php if ($cancelPending): ?>
+                            <p class="hint">Quản lý sẽ duyệt hủy và hoàn cọc theo chính sách. Bàn vẫn được giữ cho tới lúc đó.</p>
+                        <?php elseif ($canPay || $canCancel): ?>
                             <div class="actions-ra">
                                 <?php if ($canPay): ?>
                                     <a class="btn-ra btn-ra--accent btn-ra--sm" href="<?= url('/bookings/' . $rid . '/pay') ?>"><i data-lucide="credit-card" aria-hidden="true"></i> Thanh toán cọc</a>
                                 <?php endif; ?>
-                                <?php if (in_array($statusCode, ['pending', 'confirmed'], true)): ?>
-                                    <form method="post" action="<?= url('/bookings/' . $rid . '/cancel') ?>" onsubmit="return confirm('Hủy đặt bàn/tiệc này?');">
+                                <?php if ($canCancel): ?>
+                                    <form method="post" action="<?= url('/bookings/' . $rid . '/cancel') ?>" onsubmit="return confirm('<?= $paid > 0 ? 'Gửi yêu cầu hủy? Quản lý sẽ duyệt và hoàn cọc theo chính sách.' : 'Hủy đặt bàn/tiệc này?' ?>');">
                                         <?= csrf_field() ?>
                                         <button class="btn-ra btn-ra--danger btn-ra--sm" type="submit">Hủy đặt</button>
                                     </form>

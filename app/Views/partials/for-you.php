@@ -75,7 +75,7 @@ $aiPrompt = 'Gợi ý giúp mình vài món mới hợp khẩu vị'
                     <?php endforeach; ?>
                     <?php foreach ($combosUsed as $combo): ?>
                         <li>
-                            <a class="for-you__item" href="<?= url('/bookings/create?type=party&party_size=' . (int) $combo['max_people'] . '&note=' . rawurlencode('Đặt kèm combo ' . $combo['code'] . ' – ' . $combo['name'])) ?>">
+                            <a class="for-you__item" href="<?= url('/bookings/create?type=party&party_size=' . (int) $combo['max_people'] . '&combo=' . rawurlencode((string) $combo['code'])) ?>">
                                 <span class="for-you__rank"><i data-lucide="users" aria-hidden="true"></i></span>
                                 <img src="<?= e(dish_image($combo['image_path'] ?? null)) ?>" alt="" loading="lazy" width="120" height="120">
                                 <span class="for-you__item-body">

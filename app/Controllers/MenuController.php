@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Response;
+use App\Core\TextSearch;
 use App\Models\MenuItem;
 use App\Services\PersonalizationService;
 
@@ -30,10 +31,8 @@ final class MenuController extends Controller
         $where = ' WHERE m.is_active = 1';
         $params = [];
         if ($q !== '') {
-            $where .= ' AND (m.name ILIKE %s OR m.description ILIKE %s)';
-            $like = '%' . $q . '%';
-            $params[] = $like;
-            $params[] = $like;
+            [$match, $params] = TextSearch::where(['m.name', 'm.description'], $q);
+            $where .= ' AND ' . $match;
         }
         if ($categoryId > 0) {
             $where .= ' AND m.category_id = %s';
@@ -50,6 +49,13 @@ final class MenuController extends Controller
             default => 'ORDER BY c.sort_order, m.id',
         };
 
+        $orderParams = [];
+        if ($q !== '' && $sort === 'featured') {
+            // Món trùng tên đứng trước món chỉ nhắc tới trong mô tả.
+            [$nameMatch, $orderParams] = TextSearch::where(['m.name'], $q);
+            $orderSql = 'ORDER BY (CASE WHEN ' . $nameMatch . ' THEN 0 ELSE 1 END), c.sort_order, m.id';
+        }
+
         $total = (int) Database::fetchValue('SELECT COUNT(*) FROM menu_items m' . $where, $params, 0);
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min($page, $pages);
@@ -58,7 +64,7 @@ final class MenuController extends Controller
              FROM menu_items m
              LEFT JOIN menu_categories c ON c.id = m.category_id' . $where . ' ' . $orderSql
             . ' LIMIT ' . self::PER_PAGE . ' OFFSET ' . (($page - 1) * self::PER_PAGE),
-            $params
+            [...$params, ...$orderParams]
         );
 
         $categories = Database::fetchAll('SELECT * FROM menu_categories WHERE is_active = 1 ORDER BY sort_order, name');

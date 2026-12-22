@@ -113,15 +113,7 @@ final class OrderController extends Controller
         }
 
         $status = (string) $data['status'];
-        Database::execute('UPDATE orders SET status = %s WHERE id = %s', [$status, (int) $id]);
-
-        if ($status === 'cancelled') {
-            Database::execute('UPDATE invoices SET status = %s WHERE order_id = %s', ['cancelled', (int) $id]);
-            Database::execute('UPDATE payments SET status = %s WHERE invoice_id IN (SELECT id FROM invoices WHERE order_id = %s)', ['cancelled', (int) $id]);
-        } elseif ($status === 'completed') {
-            Database::execute('UPDATE invoices SET status = %s WHERE order_id = %s', ['paid', (int) $id]);
-            PaymentService::decrementStockForOrder((int) $id);
-        }
+        PaymentService::changeOrderStatus((int) $id, $status);
 
         $this->audit('order.status_update', 'orders', (int) $id, ['status' => $order['status']], ['status' => $status]);
         Flash::set('success', 'Đã cập nhật trạng thái đơn.');

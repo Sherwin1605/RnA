@@ -139,7 +139,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 <td width="50%">
 
 ### 📅 Đặt Bàn / Đặt Tiệc
-- **2 hình thức** — Bàn thường (không cọc) và tiệc/đoàn (có cọc)
+- **2 hình thức** — Bàn thường (phần lớn không cọc) và tiệc/đoàn (có cọc)
 - **Bàn trống theo giờ** — `/bookings/availability` trả JSON khung giờ còn chỗ
 - **Điền sẵn từ combo** — `?type=party&party_size=8&note=...`
 - **Quản lý của tôi** — Xem, hủy, thanh toán cọc đơn đặt
@@ -151,7 +151,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 <td width="50%">
 
 ### 💳 Thanh Toán SePay / VietQR
-- **Tiền cọc tự tính** — 40.000 ₫/khách, tối thiểu 200.000 ₫, tối đa 500.000 ₫
+- **Tiền cọc tự tính** — form web và trợ lý AI dùng chung biểu phí: 40.000 ₫/khách (200.000–500.000 ₫), tối cuối tuần thêm 100.000 ₫, Phòng VIP từ 500.000 ₫, combo từ 20% giá
 - **Mã VietQR** — Nội dung chuyển khoản = mã hoá đơn để đối soát
 - **Webhook ngân hàng SePay** — Xác thực `Authorization: Apikey`, chống xử lý trùng
 - **Trạng thái real-time** — Trang cọc tự hỏi `/api/payments/{id}/status`

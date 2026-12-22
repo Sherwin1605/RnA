@@ -32,15 +32,18 @@ final class BookingController extends Controller
         }
 
         $reservations = Database::fetchAll(
-            'SELECT r.*, z.name AS zone_name,
+            "SELECT r.*, z.name AS zone_name,
                   (SELECT STRING_AGG(t.table_no::text, chr(124) ORDER BY t.table_no)
                                          FROM reservation_tables rt
                                          JOIN tables t ON t.id = rt.table_id
-                                         WHERE rt.reservation_id = r.id) AS table_nos
+                                         WHERE rt.reservation_id = r.id) AS table_nos,
+                  EXISTS (SELECT 1 FROM ai_action_requests a
+                          WHERE a.action_type = 'cancel_booking' AND a.status = 'awaiting_admin_approval'
+                            AND a.payload->>'reservation_id' = r.id::text) AS cancel_pending
              FROM reservations r
              LEFT JOIN zones z ON z.id = r.zone_id
              WHERE r.customer_id = %s
-             ORDER BY r.reservation_date DESC, r.start_time DESC',
+             ORDER BY r.reservation_date DESC, r.start_time DESC",
             [(int) $customer['id']],
         );
 
@@ -57,7 +60,9 @@ final class BookingController extends Controller
              WHERE t.is_active = 1 ORDER BY z.name, t.capacity, t.table_no'
         );
         $request = $this->request();
+        $comboCode = $request->input('combo', '');
         $prefill = [
+            'combo_code' => is_string($comboCode) ? $comboCode : '',
             'reservation_type' => (string) ($request->input('type', '') ?? '') === 'party' ? 'party' : '',
             'party_size' => max(0, min(20, (int) ($request->input('party_size', 0) ?? 0))),
             'special_requests' => mb_substr(trim((string) ($request->input('note', '') ?? '')), 0, 200),
@@ -66,6 +71,7 @@ final class BookingController extends Controller
             'title' => 'Đặt bàn/tiệc',
             'zones' => $zones,
             'tables' => $tables,
+            'combos' => Database::fetchAll('SELECT code, name, price, min_people, max_people FROM combos WHERE is_active = 1 ORDER BY sort_order, id'),
             'prefill' => $prefill,
         ]);
     }
@@ -88,6 +94,22 @@ final class BookingController extends Controller
             $tables[] = ['id' => (int) $t['id'], 'table_no' => $t['table_no'], 'capacity' => (int) $t['capacity'], 'zone_id' => (int) ($t['zone_id'] ?? 0), 'free' => !in_array((int) $t['id'], $busyIds, true)];
         }
         Response::json(['success' => true, 'date' => $date, 'tables' => $tables]);
+    }
+
+    /** JSON: tiền cọc của đơn đang điền, tính bằng đúng bước sẽ ghi đơn. */
+    public function quote(): void
+    {
+        $user = $this->requireUser(true);
+        ['errors' => $errors, 'booking' => $booking] = BookingService::validate($_GET);
+        if ($errors !== []) {
+            Response::json(['success' => false, 'error' => (string) (reset($errors)[0] ?? 'Thông tin chưa hợp lệ.')], 422);
+        }
+        try {
+            $deposit = BookingService::plan((int) $user['id'], $booking)['deposit'];
+        } catch (BookingException $e) {
+            Response::json(['success' => false, 'error' => $e->getMessage()], 409);
+        }
+        Response::json(['success' => true] + $deposit);
     }
 
     public function store(): void
@@ -138,21 +160,17 @@ final class BookingController extends Controller
         if ($reservation === null || (int) $reservation['user_id'] !== (int) $user['id']) {
             Response::abort(404, 'Không tìm thấy đặt bàn/tiệc của bạn.');
         }
-        if (!in_array($reservation['status'], ['pending', 'confirmed'], true)) {
-            Flash::set('error', 'Chỉ có thể hủy đặt bàn/tiệc ở trạng thái chờ hoặc đã xác nhận.');
+
+        try {
+            $outcome = BookingService::cancel((int) $reservation['id'], (int) $user['id'], 'Khách hủy qua website');
+        } catch (BookingException $e) {
+            Flash::set('error', $e->getMessage());
             Response::redirect('/bookings');
         }
-
-        Database::transaction(function () use ($reservation, $user): void {
-            Database::execute('UPDATE reservations SET status = %s, cancel_reason = %s WHERE id = %s', ['cancelled', 'Khách hủy qua website', (int) $reservation['id']]);
-            Database::execute(
-                'INSERT INTO notifications (user_id, reservation_id, channel, subject, body, status)
-                 VALUES (%s, %s, %s, %s, %s, %s)',
-                [(int) $user['id'], (int) $reservation['id'], 'in_app', 'Hủy đặt bàn/tiệc', 'Yêu cầu hủy đã được ghi nhận.', 'sent'],
-            );
-        });
-        $this->audit('reservation.cancel', 'reservations', (int) $reservation['id'], ['status' => $reservation['status']], ['status' => 'cancelled']);
-        Flash::set('success', 'Đã hủy đặt bàn/tiệc.');
+        $this->audit('reservation.cancel', 'reservations', (int) $reservation['id'], ['status' => $reservation['status']], ['status' => $outcome]);
+        Flash::set('success', $outcome === 'cancelled'
+            ? 'Đã hủy đặt bàn/tiệc.'
+            : 'Đã gửi yêu cầu hủy. Đơn đã đóng cọc nên quản lý sẽ duyệt và hoàn cọc theo chính sách.');
         Response::redirect('/bookings');
     }
 

@@ -12,6 +12,19 @@ use App\Core\Database;
  */
 final class ReportService
 {
+    /** Tiền đã thu, trừ cọc của đơn đặt bàn đã hủy (khoản phải hoàn hoặc bảo lưu cho khách). */
+    private const REVENUE = "FROM payments p WHERE p.status = 'paid'
+        AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.id = p.reservation_id AND r.status = 'cancelled')";
+
+    /** Món đã phục vụ hoặc đã hoàn thành; đơn hủy và đơn còn chờ không tính là đã bán. */
+    private const TOP_MENU = "SELECT m.id, m.name, SUM(oi.quantity) AS qty, SUM(oi.total) AS revenue
+        FROM order_items oi
+        JOIN orders o ON o.id = oi.order_id AND o.status IN ('served', 'completed')
+        JOIN menu_items m ON m.id = oi.menu_item_id
+        GROUP BY m.id, m.name
+        ORDER BY revenue DESC
+        LIMIT %s";
+
     public static function summary(): array
     {
         $today = date('Y-m-d');
@@ -19,12 +32,12 @@ final class ReportService
 
         return [
             'revenue_today' => (float) Database::fetchValue(
-                'SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = %s AND DATE(paid_at) = %s',
-                ['paid', $today],
+                'SELECT COALESCE(SUM(p.amount), 0) ' . self::REVENUE . ' AND DATE(p.paid_at) = %s',
+                [$today],
             ),
             'revenue_month' => (float) Database::fetchValue(
-                'SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = %s AND TO_CHAR(paid_at, %s) = %s',
-                                ['paid', 'YYYY-MM', $month],
+                'SELECT COALESCE(SUM(p.amount), 0) ' . self::REVENUE . ' AND TO_CHAR(p.paid_at, %s) = %s',
+                ['YYYY-MM', $month],
             ),
             'orders_today' => (int) Database::fetchValue('SELECT COUNT(*) FROM orders WHERE DATE(created_at) = %s', [$today]),
             'reservations_today' => (int) Database::fetchValue('SELECT COUNT(*) FROM reservations WHERE reservation_date = %s', [$today]),
@@ -32,14 +45,7 @@ final class ReportService
             'low_stock' => (int) Database::fetchValue('SELECT COUNT(*) FROM ingredients WHERE stock_qty <= min_stock'),
             'menu_items' => (int) Database::fetchValue('SELECT COUNT(*) FROM menu_items WHERE is_active = 1'),
             'ai_messages' => (int) Database::fetchValue('SELECT COUNT(*) FROM ai_messages'),
-            'top_menu' => Database::fetchAll(
-                'SELECT m.id, m.name, SUM(oi.quantity) AS qty, SUM(oi.total) AS revenue
-                 FROM order_items oi
-                 JOIN menu_items m ON m.id = oi.menu_item_id
-                 GROUP BY m.id, m.name
-                 ORDER BY revenue DESC
-                 LIMIT 8',
-            ),
+            'top_menu' => self::topMenu(8),
             'bookings_by_status' => Database::fetchAll(
                 'SELECT status, COUNT(*) AS total FROM reservations GROUP BY status ORDER BY total DESC',
             ),
@@ -49,28 +55,19 @@ final class ReportService
 
     public static function revenueByMonth(int $months = 6): array
     {
-        $rows = Database::fetchAll(
-            'SELECT TO_CHAR(paid_at, %s) AS month, COALESCE(SUM(amount), 0) AS revenue
-                         FROM payments
-                         WHERE status = %s AND paid_at >= CURRENT_DATE - make_interval(months => %s)
-                         GROUP BY month
-                         ORDER BY month',
-                        ['YYYY-MM', 'paid', $months],
+        // Đủ $months tháng tròn, tính cả tháng này.
+        return Database::fetchAll(
+            'SELECT TO_CHAR(p.paid_at, %s) AS month, COALESCE(SUM(p.amount), 0) AS revenue ' . self::REVENUE . '
+               AND p.paid_at >= DATE_TRUNC(%s, CURRENT_DATE) - make_interval(months => %s)
+             GROUP BY month
+             ORDER BY month',
+            ['YYYY-MM', 'month', $months - 1],
         );
-        return $rows;
     }
 
     public static function topMenu(int $limit = 10): array
     {
-        return Database::fetchAll(
-            'SELECT m.id, m.name, SUM(oi.quantity) AS qty, SUM(oi.total) AS revenue
-             FROM order_items oi
-             JOIN menu_items m ON m.id = oi.menu_item_id
-             GROUP BY m.id, m.name
-             ORDER BY revenue DESC
-             LIMIT %s',
-            [$limit],
-        );
+        return Database::fetchAll(self::TOP_MENU, [$limit]);
     }
 
     public static function bookingsByStatus(): array

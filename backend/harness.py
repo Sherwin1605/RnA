@@ -81,6 +81,21 @@ FUNCTION_DECLARATIONS: list[dict[str, Any]] = [
                 },
                 "include_combos": {"type": "BOOLEAN", "description": "Có kèm danh sách combo hay không (mặc định true)."},
                 "limit": {"type": "INTEGER", "description": "Số món tối đa trả về (mặc định 10)."},
+                "selection": {
+                    "type": "ARRAY",
+                    "description": (
+                        "Chỉ truyền khi cần TÍNH TỔNG TIỀN các món/combo đã chọn: hệ thống cộng theo giá thật và trả về selection_total. "
+                        "Khi truyền selection thì công cụ chỉ tính tiền, không tìm món."
+                    ),
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "name": {"type": "STRING", "description": "Đúng tên món hoặc mã combo trong kết quả tìm kiếm."},
+                            "quantity": {"type": "INTEGER", "description": "Số phần."},
+                        },
+                        "required": ["name", "quantity"],
+                    },
+                },
             },
         },
     },
@@ -258,6 +273,8 @@ def _build_system_prompt(user_context: dict[str, Any] | None, has_injection: boo
         "4. Khi khách hỏi **gợi ý món, combo, ngân sách, ăn chay, dị ứng, không cay**: BẮT BUỘC gọi query_menu_and_combos.\n"
         "   - Khi khách có dị ứng hoặc kiêng khem: CHỈ gợi ý món/combo nằm trong dishes và combos của kết quả query_menu_and_combos. "
         "TUYỆT ĐỐI KHÔNG gợi ý combo trong combos_excluded, combos_unverified hay combo chỉ thấy ở search_knowledge_base.\n"
+        "   - TUYỆT ĐỐI KHÔNG tự cộng tiền. Muốn nêu tổng tiền của nhiều món thì gọi query_menu_and_combos với selection (tên và số phần) rồi dùng đúng con số total trong selection_total; "
+        "nếu total trống thì chỉ nêu giá từng món, không nêu tổng.\n"
         "5. **Quy trình đặt bàn kín kẽ (3 chặng bắt buộc)**:\n"
         "   - **Chặng 1 — Gom đủ thông tin**: Cần đủ **Ngày**, **Giờ đến cụ thể**, **Số khách**, **Khu vực/Bàn** (nếu khách chỉ định bàn, VD: T03, thì truyền đúng table_no = 'T03', tuyệt đối không bỏ sót) và **Họ tên + SĐT liên hệ hợp lệ**. Nếu thiếu ngày, giờ hoặc số khách thì hỏi khách bổ sung trước khi báo giá.\n"
         "   - **Chặng 2 — Báo giá & Tóm tắt xác nhận (TRONG CÙNG 1 LƯỢT)**: Ngay khi khách đã nêu đủ Ngày + Giờ + Số khách (dù đã hỏi hay chưa hỏi tiền cọc, và kể cả khi còn thiếu SĐT), BẮT BUỘC gọi calculate_deposit_quote ngay trong lượt đó (có thể gọi song song check_table_availability nếu cần liệt kê các bàn khác) để giao diện TỰ HIỂN THỊ **Thẻ Tóm tắt đặt bàn dự kiến** (đủ Người đặt, SĐT, Ngày giờ, Bàn, Tiền cọc chi tiết và nút xác nhận) ngay lập tức — không để khách phải xác nhận 2 lần.\n"
@@ -498,6 +515,9 @@ def _summarize_tool_result(tool_name: str, res: dict[str, Any]) -> str:
     if tool_name == "search_knowledge_base":
         return f"Tìm thấy {res.get('hits_count', 0)} đoạn ({res.get('retrieval_mode', 'hybrid')})"
     if tool_name == "query_menu_and_combos":
+        if "selection_total" in res:
+            total = res["selection_total"]["total"]
+            return f"Tổng tiền món đã chọn: {total:,} VND" if total is not None else "Chưa tính được tổng tiền"
         mode = res.get("retrieval_mode", "hybrid")
         return f"{res.get('dishes_count', 0)} món · {res.get('combos_count', 0)} combo ({mode})"
     if tool_name == "check_table_availability":

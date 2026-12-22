@@ -1,4 +1,6 @@
 <?php
+use App\Services\BookingService;
+
 $counts = $counts ?? ['pending_hitl' => 0, 'awaiting_payment' => 0, 'executed' => 0, 'rejected' => 0];
 $kb = $kbStatus ?? [];
 $docsByType = $kb['docs_by_type'] ?? [];
@@ -65,7 +67,7 @@ $statusLabels = [
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
-                <h2 class="h5 mb-0">Hàng đợi duyệt đặt bàn từ Trợ lý AI</h2>
+                <h2 class="h5 mb-0">Hàng đợi duyệt đặt bàn và hủy đơn đã cọc</h2>
                 <p class="text-muted small mb-0">Kiểm duyệt các yêu cầu vượt ngưỡng tự động (đoàn ≥12 khách, Phòng VIP, ghép ≥3 bàn, cọc ≥600k/Combo VIP, điều khoản đặc biệt hoặc hoàn cọc).</p>
             </div>
             <div class="d-flex flex-wrap gap-1">
@@ -94,6 +96,7 @@ $statusLabels = [
                     $p = is_array($act['payload'] ?? null) ? $act['payload'] : [];
                     $reasons = is_array($act['guardrail_reasons'] ?? null) ? $act['guardrail_reasons'] : [];
                     $isPendingHitl = $st === 'awaiting_admin_approval';
+                    $isCancel = ($act['action_type'] ?? '') === 'cancel_booking';
                     ?>
                     <article class="hitl-card <?= $isPendingHitl ? 'hitl-card--urgent' : '' ?>">
                         <header class="hitl-card__head">
@@ -101,8 +104,8 @@ $statusLabels = [
                                 <span class="hitl-code"><?= e((string) $act['action_code']) ?></span>
                                 <span class="hitl-tier"><?= ($act['action_type'] ?? '') === 'cancel_booking' ? 'Hủy bàn' : 'Đặt bàn' ?></span>
                                 <h3 class="h6 mb-0 mt-1">
-                                    <?= e((string) ($p['contact_name'] ?: $act['customer_name'])) ?>
-                                    <small class="text-muted">(<?= e((string) ($p['contact_phone'] ?: $act['customer_phone'] ?: $act['customer_email'])) ?>)</small>
+                                    <?= e((string) (($p['contact_name'] ?? '') ?: $act['customer_name'])) ?>
+                                    <small class="text-muted">(<?= e((string) (($p['contact_phone'] ?? '') ?: $act['customer_phone'] ?: $act['customer_email'])) ?>)</small>
                                 </h3>
                             </div>
                             <div class="text-end">
@@ -116,6 +119,7 @@ $statusLabels = [
                                 <?php if (($act['action_type'] ?? '') === 'cancel_booking'): ?>
                                     <p class="mb-1"><strong>Hủy đơn:</strong> <?= e((string) ($p['reservation_code'] ?? '')) ?> (<?= (int) ($p['party_size'] ?? 0) ?> khách · <?= e((string) ($p['reservation_date'] ?? '')) ?> <?= e((string) ($p['start_time'] ?? '')) ?>)</p>
                                     <p class="mb-1"><strong>Cọc đã đóng:</strong> <?= e(format_money($p['deposit_paid'] ?? 0)) ?></p>
+                                    <p class="mb-1"><strong>Theo chính sách:</strong> <?= e(BookingService::refundPolicy((string) ($act['created_at'] ?? 'now'), (string) ($p['reservation_date'] ?? ''), (string) ($p['start_time'] ?? ''))) ?></p>
                                     <p class="mb-0 small text-muted">Lý do khách nêu: <?= e((string) ($p['cancel_reason'] ?? '')) ?></p>
                                 <?php else: ?>
                                     <p class="mb-1">
@@ -180,12 +184,12 @@ $statusLabels = [
                             <div class="hitl-actions">
                                 <form method="post" action="<?= url('/admin/ai-approvals/' . (int) $act['id'] . '/approve') ?>" class="d-flex flex-wrap gap-2 flex-grow-1">
                                     <?= csrf_field() ?>
-                                    <input type="text" name="review_note" class="form-control form-control-sm flex-grow-1" placeholder="Ghi chú duyệt (VD: Đã giữ Phòng VIP & báo bếp)…" style="max-width:340px">
-                                    <button type="submit" class="btn btn-sm btn-success">✓ Phê duyệt &amp; Tạo đơn</button>
+                                    <input type="text" name="review_note" class="form-control form-control-sm flex-grow-1" placeholder="<?= $isCancel ? 'Ghi chú cho khách (VD: Đã hoàn 100% cọc)…' : 'Ghi chú duyệt (VD: Đã giữ Phòng VIP & báo bếp)…' ?>" style="max-width:340px">
+                                    <button type="submit" class="btn btn-sm btn-success"><?= $isCancel ? '✓ Duyệt hủy đơn' : '✓ Phê duyệt &amp; Tạo đơn' ?></button>
                                 </form>
                                 <form method="post" action="<?= url('/admin/ai-approvals/' . (int) $act['id'] . '/reject') ?>" class="d-flex gap-2">
                                     <?= csrf_field() ?>
-                                    <input type="hidden" name="review_note" value="Nhà hàng không thể đáp ứng yêu cầu đặc biệt tại khung giờ này.">
+                                    <input type="hidden" name="review_note" value="<?= $isCancel ? 'Nhà hàng chưa duyệt yêu cầu hủy, vui lòng liên hệ hotline.' : 'Nhà hàng không thể đáp ứng yêu cầu đặc biệt tại khung giờ này.' ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">✕ Từ chối</button>
                                 </form>
                             </div>

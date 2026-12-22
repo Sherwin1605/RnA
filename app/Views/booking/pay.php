@@ -44,7 +44,7 @@ $outcomeText = [
             <article class="panel-ra pay-box">
                 <?php if ($deposit <= 0): ?>
                     <h2 class="booking-summary__title">Không cần đặt cọc</h2>
-                    <p>Đơn bàn thường không cần cọc. Nhà hàng sẽ xác nhận và giữ bàn cho bạn.</p>
+                    <p>Đơn này không cần cọc. Nhà hàng sẽ xác nhận và giữ bàn cho bạn.</p>
                 <?php else: ?>
                     <h2 class="booking-summary__title">Hoá đơn đặt cọc</h2>
                     <dl class="dl-ra">

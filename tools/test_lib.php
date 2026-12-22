@@ -29,6 +29,7 @@ function db(): PDO
         $env['DB_USER'], $env['DB_PASS'],
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC],
     );
+    $pdo->exec("SET TIME ZONE 'Asia/Ho_Chi_Minh'"); // cùng giờ với ứng dụng
     return $pdo;
 }
 

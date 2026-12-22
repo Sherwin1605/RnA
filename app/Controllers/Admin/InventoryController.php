@@ -10,6 +10,7 @@ use App\Core\Database;
 use App\Core\Flash;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\TextSearch;
 use App\Core\Validator;
 
 final class InventoryController extends Controller
@@ -36,8 +37,9 @@ final class InventoryController extends Controller
             $sql .= ' AND i.stock_qty <= i.min_stock';
         }
         if ($q !== '') {
-            $sql .= ' AND i.name ILIKE %s';
-            $params[] = '%' . $q . '%';
+            [$match, $matchParams] = TextSearch::where(['i.name'], $q);
+            $sql .= ' AND ' . $match;
+            $params = [...$params, ...$matchParams];
         }
         $sql .= ' ORDER BY is_low DESC, i.name ASC';
         $summary = Database::fetchOne(

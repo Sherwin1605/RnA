@@ -3,7 +3,7 @@ $segmentLabels = ['medium' => 'Tầm trung', 'premium' => 'Cao cấp', 'vip' => 
 $segmentFilter = $segmentFilter ?? '';
 ?>
 <section class="page-hero">
-    <div class="page-hero__media"><img src="<?= asset('images/pages/combo-hero.webp') ?>" onerror="this.onerror=null;this.src='<?= asset('images/combo-hero.jpg') ?>'" alt="" width="1800" height="900"></div>
+    <div class="page-hero__media"><img src="<?= asset('images/pages/combo-hero.webp') ?>" alt="" width="1800" height="900"></div>
     <div class="container-ra">
         <span class="kicker kicker--light"><span class="kicker-index">01</span>Combo bàn &amp; tiệc</span>
         <h1 class="page-title page-hero__title"><?= count($combos) ?> combo cho mọi dịp</h1>
@@ -53,7 +53,7 @@ $segmentFilter = $segmentFilter ?? '';
                                 <span class="combo-card__price price-ra"><?= e(format_money($combo['price'])) ?></span>
                                 <div class="actions-ra">
                                     <a class="btn-ra btn-ra--sm btn-ra--outline" href="<?= url('/ai?q=' . rawurlencode('Tư vấn combo ' . $combo['name'] . ' cho ' . (int) $combo['max_people'] . ' người')) ?>">Hỏi AI</a>
-                                    <a class="btn-ra btn-ra--sm" href="<?= url('/bookings/create?type=party&party_size=' . (int) $combo['max_people'] . '&note=' . rawurlencode('Đặt kèm combo ' . $combo['code'] . ' – ' . $combo['name'])) ?>">Đặt bàn kèm combo</a>
+                                    <a class="btn-ra btn-ra--sm" href="<?= url('/bookings/create?type=party&party_size=' . (int) $combo['max_people'] . '&combo=' . rawurlencode((string) $combo['code'])) ?>">Đặt bàn kèm combo</a>
                                 </div>
                             </div>
                         </div>

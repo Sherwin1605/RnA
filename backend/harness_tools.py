@@ -632,7 +632,52 @@ def _combos_note(matched: list[Any], excluded: list[Any], unverified: list[Any])
     return " ".join(notes)
 
 
+def _selection_total(selection: list[Any]) -> dict[str, Any]:
+    """Cộng tiền các món/combo khách chọn theo giá thật trong CSDL, để mô hình không phải tự cộng."""
+    with db.get_conn(autocommit=True) as conn:
+        rows = conn.execute(
+            """
+            SELECT name, NULL AS code, price FROM menu_items WHERE is_active = 1
+            UNION ALL
+            SELECT name, code, price FROM combos WHERE is_active = 1
+            """
+        ).fetchall()
+    # Dò tên đúng dấu trước, sau đó mới dò không dấu.
+    exact: dict[str, dict[str, Any]] = {}
+    plain: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        for label in (row["code"], row["name"]):
+            if label:
+                exact.setdefault(str(label).casefold(), row)
+                plain.setdefault(hybrid_rag.normalize_vi_text(str(label)), row)
+
+    lines: list[dict[str, Any]] = []
+    not_found: list[str] = []
+    for item in selection[:30]:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()
+        try:
+            quantity = int(item.get("quantity") or 1)
+        except (TypeError, ValueError):
+            quantity = 0
+        if not name or not 1 <= quantity <= 200:
+            continue
+        row = exact.get(name.casefold()) or plain.get(hybrid_rag.normalize_vi_text(name))
+        if row is None:
+            not_found.append(name)
+            continue
+        price = int(round(float(row["price"])))
+        lines.append({"name": str(row["name"]), "unit_price": price, "quantity": quantity, "amount": price * quantity})
+    complete = bool(lines) and not not_found
+    return {"lines": lines, "not_found": not_found, "total": sum(line["amount"] for line in lines) if complete else None}
+
+
 def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") -> dict[str, Any]:
+    selection = args.get("selection")
+    if isinstance(selection, list) and selection:
+        return {"ok": True, "selection_total": _selection_total(selection)}
+
     keyword = str(args.get("keyword") or "").strip()
     semantic_input = str(args.get("query") or "").strip()
     max_price = float(args.get("max_price") or 0)
@@ -1322,6 +1367,16 @@ def tool_request_cancel_booking(
                 "error": f"Đơn {booking['code']} đang ở trạng thái '{booking['status']}', theo chính sách không thể hủy trực tuyến.",
             }
 
+        pending = conn.execute(
+            """
+            SELECT 1 FROM ai_action_requests
+            WHERE action_type = 'cancel_booking' AND status = 'awaiting_admin_approval' AND payload->>'reservation_id' = %s
+            """,
+            (str(booking["id"]),),
+        ).fetchone()
+        if pending is not None:
+            return {"ok": False, "error": f"Đơn {booking['code']} đã có yêu cầu hủy đang chờ Quản lý duyệt, không cần gửi lại."}
+
         deposit_paid = float(booking.get("deposit_paid") or 0)
         gr = guardrails.evaluate_cancel_guardrails(deposit_paid=deposit_paid, status=str(booking["status"]))
         requires_admin = bool(gr["requires_admin_approval"])
@@ -1942,10 +1997,21 @@ def admin_decide_action(
                 if float(action.get("paid_amount") or 0) > 0
                 else ""
             )
+            message = f"Rất tiếc nhà hàng chưa thể nhận yêu cầu đặt bàn này. Lý do: {note}.{refund_hint}"
+            if action["action_type"] == "cancel_booking":
+                payload = action["payload"] if isinstance(action["payload"], dict) else json.loads(action["payload"])
+                message = f"Yêu cầu hủy đơn {payload.get('reservation_code')} chưa được duyệt, đơn đặt bàn vẫn giữ nguyên. Lý do: {note}"
+                conn.execute(
+                    """
+                    INSERT INTO notifications (user_id, reservation_id, channel, subject, body, status, sent_at)
+                    VALUES (%s, %s, 'in_app', 'Yêu cầu hủy chưa được duyệt', %s, 'sent', NOW())
+                    """,
+                    (int(action["user_id"]), int(payload["reservation_id"]), message),
+                )
             _append_system_chat_update(
                 conn,
                 action.get("conversation_id"),
-                f"Rất tiếc nhà hàng chưa thể nhận yêu cầu đặt bàn này. Lý do: {note}.{refund_hint}",
+                message,
                 {"event": "hitl_rejected", "action_id": action_id, "review_note": note},
             )
             return {"ok": True, "action_id": action_id, "status": "rejected", "review_note": note}

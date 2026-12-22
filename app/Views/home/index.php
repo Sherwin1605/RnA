@@ -35,7 +35,7 @@ $num = static function (string $id) use ($sections): string {
 
 <section class="home-section home-hero" id="home" data-section>
     <div class="home-hero__media">
-        <img src="<?= asset('images/pages/hero.webp') ?>" onerror="this.onerror=null;this.src='<?= asset('images/hero.jpg') ?>'" alt="Không gian ấm cúng của nhà hàng R&amp;A" width="1800" height="1100" fetchpriority="high">
+        <img src="<?= asset('images/pages/hero.webp') ?>" alt="Không gian ấm cúng của nhà hàng R&amp;A" width="1800" height="1100" fetchpriority="high">
     </div>
     <div class="container-ra home-hero__inner">
         <span class="kicker kicker--light"><span class="kicker-index">01</span>R&amp;A · Nhà hàng Việt truyền thống</span>
@@ -74,8 +74,8 @@ $num = static function (string $id) use ($sections): string {
 <section class="home-section home-split" id="story" data-section>
     <div class="container-ra home-split__grid">
         <div class="home-split__media home-split__media--stack">
-            <img class="home-split__img-main" src="<?= asset('images/pages/story.webp') ?>" onerror="this.onerror=null;this.src='<?= asset('images/story.jpg') ?>'" alt="Bàn ăn gia đình với nhiều món Việt" width="1200" height="900" loading="lazy">
-            <img class="home-split__img-float" src="<?= asset('images/pages/booking.webp') ?>" onerror="this.onerror=null;this.src='<?= asset('images/booking.jpg') ?>'" alt="" width="600" height="600" loading="lazy">
+            <img class="home-split__img-main" src="<?= asset('images/pages/story.webp') ?>" alt="Bàn ăn gia đình với nhiều món Việt" width="1200" height="900" loading="lazy">
+            <img class="home-split__img-float" src="<?= asset('images/pages/booking.webp') ?>" alt="" width="600" height="600" loading="lazy">
         </div>
         <div class="home-split__copy">
             <span class="kicker"><span class="kicker-index"><?= $num('story') ?></span>Câu chuyện R&amp;A</span>

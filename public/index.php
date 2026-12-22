@@ -58,6 +58,7 @@ $router->get('/combos', [ComboController::class, 'index']);
 $router->get('/bookings', [BookingController::class, 'my']);
 $router->get('/bookings/create', [BookingController::class, 'create']);
 $router->get('/bookings/availability', [BookingController::class, 'availability']);
+$router->get('/bookings/quote', [BookingController::class, 'quote']);
 $router->post('/bookings', [BookingController::class, 'store']);
 $router->get('/bookings/{id}/pay', [BookingController::class, 'pay']);
 $router->post('/bookings/{id}/cancel', [BookingController::class, 'cancel']);

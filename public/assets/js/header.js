@@ -73,6 +73,18 @@
         window.addEventListener('scroll', onScroll, { passive: true });
     }
 
+    // Điện thoại: nút trợ lý AI ẩn khi kéo xuống xem món, hiện lại khi kéo lên.
+    var aiFab = document.getElementById('aiFabBtn');
+    if (aiFab) {
+        var lastY = window.scrollY;
+        window.addEventListener('scroll', function () {
+            var y = window.scrollY;
+            if (Math.abs(y - lastY) < 8) return;
+            aiFab.classList.toggle('is-tucked', y > lastY && y > 120);
+            lastY = y;
+        }, { passive: true });
+    }
+
     // Thông báo nổi: đóng bằng nút, tự ẩn sau 8 giây (trừ lỗi).
     Array.prototype.forEach.call(document.querySelectorAll('[data-flash]'), function (el) {
         var close = el.querySelector('[data-flash-close]');
