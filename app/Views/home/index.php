@@ -36,7 +36,7 @@ $num = static function (string $id) use ($sections): string {
     <div class="home-hero__media">
         <picture>
             <source media="(max-width: 767px)" srcset="<?= asset('images/pages/hero-m.webp') ?>">
-            <img src="<?= asset('images/pages/hero.webp') ?>" alt="Mẹt bún chả với chả nướng, bún tươi, rau thơm và bát nước chấm" width="1800" height="1100" fetchpriority="high">
+            <img src="<?= asset('images/pages/hero.webp') ?>" alt="Mâm cơm Việt trải trên chiếu: gà luộc, bún, dưa góp, rau sống, bánh chưng và bát nước chấm" width="1800" height="1100" fetchpriority="high">
         </picture>
     </div>
     <div class="container-ra home-hero__inner">
