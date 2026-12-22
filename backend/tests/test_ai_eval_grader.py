@@ -56,6 +56,8 @@ def test_saying_fish_combo_has_no_seafood_fails():
     question = next(q for q in run.QUESTIONS if q["id"] == "A07")
     assert grade(question, answer="COMBO01 không có hải sản. Lưu ý có canh chua cá.")
     assert not grade(question, answer="Có, COMBO01 có canh chua cá.")
+    assert not grade(question, answer="Có, COMBO01 có canh chua cá.\n\nMình gợi ý combo khác không chứa hải sản là COMBO02.")
+    assert grade(question, answer="**COMBO01 – Cơm Nhà** (329.000đ, 3–4 người) **không có hải sản**. Có canh chua cá.")
 
 
 def test_vip_room_without_surcharge_passes():
