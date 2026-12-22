@@ -4,6 +4,13 @@
     var pager = document.querySelector('.home-pager');
     if (!sections.length) return;
 
+    // Màn hình đầu đã có ô hỏi AI nên ẩn nút trợ lý nổi, cuộn xuống mới hiện.
+    if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (entries) {
+            document.body.classList.toggle('at-hero', entries[0].isIntersecting);
+        }, { threshold: 0.4 }).observe(sections[0]);
+    }
+
     var big = window.matchMedia('(min-width: 992px) and (min-height: 640px)').matches;
     var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (window.jQuery && jQuery.scrollify && big) { // như Lacàph: bật trên máy tính kể cả khi giảm chuyển động

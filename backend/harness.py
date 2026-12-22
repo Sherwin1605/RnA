@@ -81,6 +81,11 @@ FUNCTION_DECLARATIONS: list[dict[str, Any]] = [
                 },
                 "include_combos": {"type": "BOOLEAN", "description": "Có kèm danh sách combo hay không (mặc định true)."},
                 "limit": {"type": "INTEGER", "description": "Số món tối đa trả về (mặc định 10)."},
+                "sort_by": {
+                    "type": "STRING",
+                    "enum": ["relevance", "price_asc", "price_desc"],
+                    "description": "Bắt buộc price_asc khi khách hỏi rẻ nhất, price_desc khi hỏi đắt nhất; mặc định relevance.",
+                },
                 "selection": {
                     "type": "ARRAY",
                     "description": (
@@ -272,6 +277,7 @@ def _build_system_prompt(user_context: dict[str, Any] | None, has_injection: boo
         "4. Khi khách hỏi **gợi ý món, combo, ngân sách, ăn chay, dị ứng, không cay**: BẮT BUỘC gọi query_menu_and_combos.\n"
         "   - Khi khách có dị ứng hoặc kiêng khem: CHỈ gợi ý món/combo nằm trong dishes và combos của kết quả query_menu_and_combos. "
         "TUYỆT ĐỐI KHÔNG gợi ý combo trong combos_excluded, combos_unverified hay combo chỉ thấy ở search_knowledge_base.\n"
+        "   - Cá, nước mắm, mắm và nước dashi đều tính là hải sản: món hoặc combo có allergens ghi hải sản thì phải trả lời là CÓ hải sản và nêu tên món đó.\n"
         "   - TUYỆT ĐỐI KHÔNG tự cộng tiền. Muốn nêu tổng tiền của nhiều món thì gọi query_menu_and_combos với selection (tên và số phần) rồi dùng đúng con số total trong selection_total; "
         "nếu total trống thì chỉ nêu giá từng món, không nêu tổng.\n"
         "5. **Quy trình đặt bàn kín kẽ (3 chặng bắt buộc)**:\n"

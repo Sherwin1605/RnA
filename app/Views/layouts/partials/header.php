@@ -69,10 +69,7 @@ $canAdmin = $headerUser !== null && (Auth::can('report.view') || Auth::can('menu
                     </div>
                 </div>
             <?php endif; ?>
-            <button class="btn-ra btn-ra--sm btn-ra--ai-pill" type="button" data-ai-open-drawer aria-label="Mở Trợ lý AI">
-                <img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> <span>Chat AI</span>
-            </button>
-            <a class="btn-ra btn-ra--sm ra-header__cta" href="<?= url('/bookings/create') ?>">
+            <a class="btn-ra btn-ra--sm ra-header__cta" aria-label="Đặt bàn" href="<?= url('/bookings/create') ?>">
                 <i data-lucide="calendar-plus" aria-hidden="true"></i> <span>Đặt bàn</span>
             </a>
             <button class="ra-icon-btn ra-menu-toggle" type="button" data-ra-menu-toggle aria-label="Mở menu" aria-controls="raMobileMenu" aria-expanded="false">

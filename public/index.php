@@ -34,6 +34,7 @@ use App\Controllers\BookingController;
 use App\Controllers\ComboController;
 use App\Controllers\HomeController;
 use App\Controllers\MenuController;
+use App\Controllers\SeoController;
 use App\Controllers\Admin\AiApprovalController;
 use App\Controllers\Admin\BookingController as AdminBookingController;
 use App\Controllers\Admin\DashboardController;
@@ -55,6 +56,8 @@ $router->get('/', [HomeController::class, 'index']);
 $router->get('/menu', [MenuController::class, 'index']);
 $router->get('/menu/{id}', [MenuController::class, 'show']);
 $router->get('/combos', [ComboController::class, 'index']);
+$router->get('/robots.txt', [SeoController::class, 'robots']);
+$router->get('/sitemap.xml', [SeoController::class, 'sitemap']);
 
 $router->get('/bookings', [BookingController::class, 'my']);
 $router->get('/bookings/create', [BookingController::class, 'create']);

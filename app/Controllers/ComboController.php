@@ -20,6 +20,8 @@ final class ComboController extends Controller
 
         $this->view('combos/index', [
             'title' => 'Combo bàn & tiệc',
+            'canonical' => '/combos',
+            'metaDescription' => count($combos) . ' combo cho bàn gia đình và tiệc tại nhà hàng R&A, ghi rõ món, số khách và giá trọn gói. Đặt bàn kèm combo trực tuyến.',
             'combos' => $combos,
             'segmentFilter' => $segment,
             'itemsByCombo' => $itemsByCombo,

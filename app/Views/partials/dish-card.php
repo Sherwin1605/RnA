@@ -8,7 +8,7 @@ $cardHeading = $cardHeading ?? 'h3';
         <?php if (!empty($item['category_name'])): ?><span class="dish-card__tag"><?= e((string) $item['category_name']) ?></span><?php endif; ?>
     </div>
     <div class="dish-card__body">
-        <<?= $cardHeading ?> class="dish-card__name"><a href="<?= url('/menu/' . (int) $item['id']) ?>"><?= e((string) $item['name']) ?></a></<?= $cardHeading ?>>
+        <<?= $cardHeading ?> class="dish-card__name"><a href="<?= dish_url($item) ?>"><?= e((string) $item['name']) ?></a></<?= $cardHeading ?>>
         <?php if (!empty($item['description'])): ?><p class="dish-card__desc"><?= e((string) $item['description']) ?></p><?php endif; ?>
         <div class="dish-card__meta">
             <span><?php if (!empty($item['prep_time'])): ?><i data-lucide="clock" aria-hidden="true"></i> <?= (int) $item['prep_time'] ?> phút<?php endif; ?></span>

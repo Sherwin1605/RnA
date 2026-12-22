@@ -9,10 +9,9 @@ if ($hasPersonal) {
     $sections[] = ['for-you', 'Dành cho bạn'];
 }
 $sections = array_merge($sections, [
-    ['story', 'Câu chuyện'],
     ['menu', 'Thực đơn'],
     ['combos', 'Combo'],
-    ['ai', 'Tư vấn AI'],
+    ['visit', 'Ghé R&A'],
 ]);
 // Số thứ tự hiển thị của từng phần (đổi khi có thêm phần "Dành cho bạn").
 $num = static function (string $id) use ($sections): string {
@@ -35,31 +34,22 @@ $num = static function (string $id) use ($sections): string {
 
 <section class="home-section home-hero" id="home" data-section>
     <div class="home-hero__media">
-        <img src="<?= asset('images/pages/hero.webp') ?>" alt="Không gian ấm cúng của nhà hàng R&amp;A" width="1800" height="1100" fetchpriority="high">
+        <picture>
+            <source media="(max-width: 767px)" srcset="<?= asset('images/pages/hero-m.webp') ?>">
+            <img src="<?= asset('images/pages/hero.webp') ?>" alt="Mẹt bún chả với chả nướng, bún tươi, rau thơm và bát nước chấm" width="1800" height="1100" fetchpriority="high">
+        </picture>
     </div>
     <div class="container-ra home-hero__inner">
-        <span class="kicker kicker--light"><span class="kicker-index">01</span>R&amp;A · Nhà hàng Việt truyền thống</span>
         <h1 class="home-hero__title">Bữa cơm Việt,<br><em>trọn vị sum vầy.</em></h1>
-        <p class="home-hero__lead">
-            <?= (int) $stats['items'] ?> món và <?= (int) $stats['combos'] ?> combo từ phở, bún đến lẩu, nướng; đặt bàn hoặc đặt tiệc trực tuyến,
-            và hỏi AI để chọn thực đơn vừa số khách, vừa ngân sách.
-        </p>
+        <p class="home-hero__lead"><?= (int) $stats['items'] ?> món và <?= (int) $stats['combos'] ?> combo, từ tô phở một người đến bàn tiệc 12 khách.</p>
+        <a class="btn-ra btn-ra--on-image home-hero__book" href="<?= url('/bookings/create') ?>">Đặt bàn</a>
         <form class="hero-ai-bar" data-hero-ai-form>
             <span class="hero-ai-bar__icon" aria-hidden="true"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"></span>
-            <label class="visually-hidden" for="heroAiInput">Hỏi Trợ lý AI hoặc đặt bàn ngay</label>
-            <input id="heroAiInput" type="text" placeholder="Hỏi AI: Đặt tiệc 8 người tối thứ 7, tư vấn món không cay hay xuất mã VietQR…" autocomplete="off">
-            <button class="btn-ra btn-ra--saffron" type="submit">Hỏi AI ngay <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            <label class="visually-hidden" for="heroAiInput">Hỏi Trợ lý AI chọn món hoặc giữ bàn</label>
+            <input id="heroAiInput" type="text" placeholder="Hỏi AI: 4 người, 800k, có bạn dị ứng hải sản" autocomplete="off">
+            <button class="btn-ra" type="submit">Hỏi AI</button>
         </form>
-        <div class="actions-ra">
-            <a class="btn-ra btn-ra--on-image" href="<?= url('/menu') ?>">Xem thực đơn <i data-lucide="arrow-right" aria-hidden="true"></i></a>
-            <a class="btn-ra btn-ra--outline-light" href="<?= url('/bookings/create') ?>">Đặt bàn/tiệc</a>
-            <a class="btn-ra btn-ra--outline-light" href="<?= url('/ai') ?>"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Mở Trợ lý AI</a>
-        </div>
     </div>
-    <a class="home-hero__cue" href="#story">
-        <span>Cuộn để khám phá</span>
-        <i data-lucide="chevron-down" aria-hidden="true"></i>
-    </a>
 </section>
 
 <?php if ($hasPersonal): ?>
@@ -70,29 +60,6 @@ $num = static function (string $id) use ($sections): string {
     </div>
 </section>
 <?php endif; ?>
-
-<section class="home-section home-split" id="story" data-section>
-    <div class="container-ra home-split__grid">
-        <div class="home-split__media home-split__media--stack">
-            <img class="home-split__img-main" src="<?= asset('images/pages/story.webp') ?>" alt="Bàn ăn gia đình với nhiều món Việt" width="1200" height="900" loading="lazy">
-            <img class="home-split__img-float" src="<?= asset('images/pages/booking.webp') ?>" alt="" width="600" height="600" loading="lazy">
-        </div>
-        <div class="home-split__copy">
-            <span class="kicker"><span class="kicker-index"><?= $num('story') ?></span>Câu chuyện R&amp;A</span>
-            <h2 class="section-title">Giữ vị quen,<br>làm kỹ từng món.</h2>
-            <p class="section-lead">
-                R&amp;A giữ lại hương vị quen thuộc của bữa cơm Việt: nồi nước dùng ninh lâu, bún phở đậm đà,
-                món chính đơn giản nhưng làm kỹ. Không gian đủ rộng cho gia đình, đủ gần để trò chuyện.
-            </p>
-            <ul class="home-facts">
-                <li><strong><?= (int) $stats['items'] ?></strong><span>món trong thực đơn</span></li>
-                <li><strong><?= (int) $stats['categories'] ?></strong><span>nhóm món</span></li>
-                <li><strong><?= (int) $stats['combos'] ?></strong><span>combo bàn &amp; tiệc</span></li>
-            </ul>
-            <a class="link-arrow" href="<?= url('/menu') ?>">Khám phá thực đơn <i data-lucide="arrow-right" aria-hidden="true"></i></a>
-        </div>
-    </div>
-</section>
 
 <section class="home-section home-menu" id="menu" data-section>
     <div class="container-ra">
@@ -117,7 +84,7 @@ $num = static function (string $id) use ($sections): string {
             <div>
                 <span class="kicker kicker--light"><span class="kicker-index"><?= $num('combos') ?></span>Combo bàn &amp; tiệc</span>
                 <h2 class="section-title"><?= (int) $stats['combos'] ?> combo cho mọi dịp.</h2>
-                <p class="section-lead">Từ bữa cơm 3–4 người đến bàn tiệc 12 khách: món đã chọn sẵn, giá rõ, đặt bàn kèm combo trong một bước.</p>
+                <p class="section-lead">Món đã chọn sẵn, giá trọn gói, đặt kèm khi giữ bàn.</p>
             </div>
             <a class="btn-ra btn-ra--on-image" href="<?= url('/combos') ?>">Xem <?= (int) $stats['combos'] ?> combo <i data-lucide="arrow-right" aria-hidden="true"></i></a>
         </div>
@@ -137,33 +104,23 @@ $num = static function (string $id) use ($sections): string {
     </div>
 </section>
 
-<section class="home-section home-ai" id="ai" data-section>
+<section class="home-section home-split" id="visit" data-section>
     <div class="container-ra home-split__grid">
-        <div class="home-split__copy">
-            <span class="kicker"><span class="kicker-index"><?= $num('ai') ?></span>Trợ lý đặt bàn &amp; tư vấn ẩm thực</span>
-            <h2 class="section-title">Chọn món, giữ bàn &amp; VietQR<br>ngay trong một khung chat.</h2>
-            <p class="section-lead">
-                Gợi ý thực đơn theo số khách, ngân sách và lưu ý dị ứng; kiểm tra bàn trống theo thời gian thực,
-                báo giá cọc minh bạch và hỗ trợ giữ bàn nhanh qua mã VietQR.
-            </p>
-            <div class="actions-ra">
-                <button class="btn-ra" type="button" data-ai-open-drawer><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> Trò chuyện ngay</button>
-                <a class="btn-ra btn-ra--accent" href="<?= url('/ai') ?>"><i data-lucide="maximize-2" aria-hidden="true"></i> Mở toàn màn hình</a>
-            </div>
+        <div class="home-split__media">
+            <img class="home-split__img-main" src="<?= asset('images/pages/story.webp') ?>" srcset="<?= asset('images/pages/story-m.webp') ?> 900w, <?= asset('images/pages/story.webp') ?> 1400w" sizes="(max-width: 991px) 100vw, 50vw" alt="Gian phòng tường vàng với bàn gỗ dài và đèn lồng vải" width="1400" height="1050" loading="lazy">
         </div>
-        <div class="home-chat" aria-hidden="true">
-            <div class="home-chat__bubble home-chat__bubble--me">Nhóm 4 người, khoảng 800 nghìn, có 1 bạn không ăn hải sản.</div>
-            <div class="home-chat__bubble">
-                <strong>Gợi ý cho 4 khách · ~760.000 ₫</strong>
-                <ul>
-                    <li>Gà nướng muối ớt</li>
-                    <li>Bò lá lốt</li>
-                    <li>Lẩu bò nấm</li>
-                    <li>Rau muống xào tỏi · 4 trà đá</li>
-                </ul>
-                <span>Không có hải sản. Muốn đặt bàn tối nay không?</span>
-            </div>
-            <div class="home-chat__chips"><span>Tiệc sinh nhật 10 người</span><span>Món chay</span><span>Dưới 300k</span></div>
+        <div class="home-split__copy">
+            <span class="kicker"><span class="kicker-index"><?= $num('visit') ?></span>Ghé R&amp;A</span>
+            <h2 class="section-title">Giữ vị quen,<br>làm kỹ từng món.</h2>
+            <p class="section-lead">
+                Nồi nước dùng ninh lâu, bún phở đậm đà, món chính đơn giản nhưng làm kỹ.
+                Bàn đủ rộng cho cả nhà, đủ gần để trò chuyện.
+            </p>
+            <dl class="home-visit">
+                <div><dt>Giờ mở cửa</dt><dd>10:00 – 22:00 mỗi ngày</dd></div>
+                <div><dt>Địa chỉ</dt><dd>Số 1 Đường Minh Hoạ, TP. Thái Nguyên</dd></div>
+            </dl>
+            <a class="btn-ra" href="<?= url('/bookings/create') ?>">Đặt bàn</a>
         </div>
     </div>
 </section>

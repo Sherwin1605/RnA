@@ -3,7 +3,7 @@ $segmentLabels = ['medium' => 'Tầm trung', 'premium' => 'Cao cấp', 'vip' => 
 $segmentFilter = $segmentFilter ?? '';
 ?>
 <section class="page-hero">
-    <div class="page-hero__media"><img src="<?= asset('images/pages/combo-hero.webp') ?>" alt="" width="1800" height="900"></div>
+    <div class="page-hero__media"><img src="<?= asset('images/pages/combo-hero.webp') ?>" srcset="<?= asset('images/pages/combo-hero-m.webp') ?> 900w, <?= asset('images/pages/combo-hero.webp') ?> 1800w" sizes="100vw" alt="" width="1800" height="900" fetchpriority="high"></div>
     <div class="container-ra">
         <span class="kicker kicker--light"><span class="kicker-index">01</span>Combo bàn &amp; tiệc</span>
         <h1 class="page-title page-hero__title"><?= count($combos) ?> combo cho mọi dịp</h1>
@@ -45,7 +45,7 @@ $segmentFilter = $segmentFilter ?? '';
                             <?php else: ?>
                                 <ul class="combo-card__items">
                                     <?php foreach ($parts as $part): ?>
-                                        <li><b><?= (int) $part['quantity'] ?>×</b><?php if (!empty($part['menu_item_id']) && (int) ($part['menu_is_active'] ?? 0) === 1): ?><a href="<?= url('/menu/' . (int) $part['menu_item_id']) ?>"><?= e((string) $part['resolved_name']) ?></a><?php else: ?><?= e((string) $part['resolved_name']) ?><?php endif; ?></li>
+                                        <li><b><?= (int) $part['quantity'] ?>×</b><?php if (!empty($part['menu_item_id']) && (int) ($part['menu_is_active'] ?? 0) === 1): ?><a href="<?= dish_url(['id' => $part['menu_item_id'], 'name' => $part['resolved_name']]) ?>"><?= e((string) $part['resolved_name']) ?></a><?php else: ?><?= e((string) $part['resolved_name']) ?><?php endif; ?></li>
                                     <?php endforeach; ?>
                                 </ul>
                             <?php endif; ?>

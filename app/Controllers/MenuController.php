@@ -79,7 +79,15 @@ final class MenuController extends Controller
         $user = Auth::user();
         $showPersonal = $user !== null && $q === '' && $categoryId === 0 && $maxPrice <= 0 && $page === 1;
 
-        $this->view('menu/index', [
+        // Trang lọc giá, sắp xếp và tìm kiếm trùng nội dung nên không khai báo địa chỉ chuẩn (không vào chỉ mục).
+        $canonical = [];
+        if ($q === '' && $maxPrice <= 0 && $sort === 'featured' && ($categoryId === 0 || $activeCategory !== null)) {
+            $query = http_build_query(array_filter(['category' => $categoryId, 'page' => $page > 1 ? $page : 0]));
+            $canonical = ['canonical' => '/menu' . ($query !== '' ? '?' . $query : '')];
+        }
+
+        $this->view('menu/index', $canonical + [
+            'metaDescription' => ($activeCategory !== null ? 'Nhóm ' . $activeCategory['name'] . ' tại nhà hàng R&A' : 'Thực đơn nhà hàng R&A') . ': ' . $total . ' món Việt có ảnh, giá, nguyên liệu và thời gian chế biến. Đặt bàn trực tuyến.',
             'me' => $user,
             'personal' => $showPersonal ? PersonalizationService::forUser((int) $user['id']) : null,
             'title' => $activeCategory !== null ? (string) $activeCategory['name'] : 'Thực đơn',
@@ -96,15 +104,22 @@ final class MenuController extends Controller
 
     public function show(string $id): void
     {
+        if (preg_match('/^(?:[a-z0-9-]*-)?(\d+)$/', $id, $found) !== 1) {
+            Response::abort(404, 'Món không tồn tại hoặc đã ngừng bán.');
+        }
         $item = Database::fetchOne(
             'SELECT m.*, c.name AS category_name
              FROM menu_items m
              LEFT JOIN menu_categories c ON c.id = m.category_id
              WHERE m.id = %s AND m.is_active = 1',
-            [(int) $id],
+            [(int) $found[1]],
         );
         if ($item === null) {
             Response::abort(404, 'Món không tồn tại hoặc đã ngừng bán.');
+        }
+        $path = (string) parse_url(dish_url($item), PHP_URL_PATH);
+        if ($path !== '/menu/' . $id) {
+            Response::redirect(dish_url($item), 301);
         }
 
         $ingredients = Database::fetchAll(
@@ -125,6 +140,30 @@ final class MenuController extends Controller
             [(int) $item['id'], (int) $item['category_id'], (float) $item['price']],
         );
 
-        $this->view('menu/show', ['title' => (string) $item['name'], 'item' => $item, 'ingredients' => $ingredients, 'related' => $related]);
+        $image = dish_image($item['image_path'] ?? null);
+        $crumb = static fn (int $position, string $name, string $url): array => ['@type' => 'ListItem', 'position' => $position, 'name' => $name, 'item' => $url];
+        $this->view('menu/show', [
+            'title' => (string) $item['name'],
+            'item' => $item,
+            'ingredients' => $ingredients,
+            'related' => $related,
+            'canonical' => $path,
+            'metaDescription' => $item['name'] . ' giá ' . number_format((float) $item['price'], 0, ',', '.') . ' ₫ tại nhà hàng R&A. ' . truncate((string) ($item['description'] ?? ''), 110),
+            'ogImage' => $image,
+            'structured' => [
+                array_filter([
+                    '@type' => 'MenuItem',
+                    'name' => (string) $item['name'],
+                    'description' => (string) ($item['description'] ?? ''),
+                    'image' => $image,
+                    'url' => url($path),
+                    'offers' => ['@type' => 'Offer', 'price' => (float) $item['price'], 'priceCurrency' => 'VND', 'availability' => 'https://schema.org/InStock'],
+                ]),
+                ['@type' => 'BreadcrumbList', 'itemListElement' => [
+                    $crumb(1, 'Thực đơn', url('/menu')),
+                    $crumb(2, (string) $item['name'], url($path)),
+                ]],
+            ],
+        ]);
     }
 }

@@ -20,6 +20,16 @@ final class TextSearch
         'd' => 'đ',
     ];
 
+    /** Chữ thường không dấu: "Phở bò" thành "pho bo". */
+    public static function plain(string $text): string
+    {
+        $text = mb_strtolower($text);
+        foreach (self::GROUPS as $plain => $accented) {
+            $text = str_replace(mb_str_split($accented), $plain, $text);
+        }
+        return $text;
+    }
+
     /**
      * Mỗi từ trong $q phải có trong ít nhất một cột. Cột đầu tiên là cột chính.
      *

@@ -6,6 +6,7 @@ use App\Core\Auth;
 use App\Core\CSRF;
 use App\Core\Env;
 use App\Core\Flash;
+use App\Core\TextSearch;
 
 if (!function_exists('e')) {
     function e(mixed $value): string
@@ -277,6 +278,15 @@ if (!function_exists('header_categories')) {
             $cache = [];
         }
         return $cache;
+    }
+}
+
+if (!function_exists('dish_url')) {
+    /** Địa chỉ trang món, ví dụ /menu/pho-bo-tai-12. Số cuối mới quyết định món, nên đổi tên món không làm hỏng liên kết. */
+    function dish_url(array $item): string
+    {
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', TextSearch::plain((string) ($item['name'] ?? ''))), '-');
+        return url('/menu/' . ($slug !== '' ? $slug . '-' : '') . (int) $item['id']);
     }
 }
 

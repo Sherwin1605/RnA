@@ -63,7 +63,7 @@ $aiPrompt = 'Gợi ý giúp mình vài món mới hợp khẩu vị'
                 <ol class="for-you__list">
                     <?php foreach ($favorites as $i => $fav): ?>
                         <li>
-                            <a class="for-you__item" href="<?= url('/menu/' . (int) $fav['id']) ?>">
+                            <a class="for-you__item" href="<?= dish_url($fav) ?>">
                                 <span class="for-you__rank"><?= $i + 1 ?></span>
                                 <img src="<?= e(dish_image($fav['image_path'] ?? null)) ?>" alt="" loading="lazy" width="120" height="120">
                                 <span class="for-you__item-body">
@@ -95,7 +95,7 @@ $aiPrompt = 'Gợi ý giúp mình vài món mới hợp khẩu vị'
                 <ul class="for-you__list">
                     <?php foreach ($recs as $rec): ?>
                         <li>
-                            <a class="for-you__item" href="<?= url('/menu/' . (int) $rec['id']) ?>">
+                            <a class="for-you__item" href="<?= dish_url($rec) ?>">
                                 <img src="<?= e(dish_image($rec['image_path'] ?? null)) ?>" alt="" loading="lazy" width="120" height="120">
                                 <span class="for-you__item-body">
                                     <strong><?= e((string) $rec['name']) ?></strong>

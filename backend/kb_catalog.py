@@ -24,7 +24,7 @@ import db
 _SEAFOOD_TERMS = (
     "hải sản", "tôm", "cua", "ghẹ", "mực", "nghêu", "sò", "ốc", "hàu",
     "bạch tuộc", "cá ", "cá,", "cá lóc", "cá hồi", "cá tầm", "cá lăng",
-    "cá bống", "nước mắm", "mắm tôm", "mắm ruốc", "bào ngư",
+    "cá bống", "nước mắm", "mắm tôm", "mắm ruốc", "mắm nêm", "dashi", "bào ngư",
 )
 _SHELLFISH_TERMS = ("tôm", "cua", "ghẹ", "mực", "nghêu", "sò", "ốc", "hàu", "bào ngư", "hải sản")
 _MEAT_TERMS = (
@@ -57,7 +57,7 @@ def analyze_dietary_profile(name: str, description: str, category: str, ingredie
     if has_shellfish:
         allergens.append("hải sản / giáp xác")
     elif has_seafood:
-        allergens.append("cá / nước mắm")
+        allergens.append("hải sản (cá / nước mắm)")
     if has_nuts:
         allergens.append("đậu phộng / mè")
 

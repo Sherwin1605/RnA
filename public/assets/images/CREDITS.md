@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Ảnh-112-FF6F00?style=flat-square" alt="112 ảnh" />
+  <img src="https://img.shields.io/badge/Ảnh-117-FF6F00?style=flat-square" alt="117 ảnh" />
   <img src="https://img.shields.io/badge/Unsplash-License-000000?style=flat-square&logo=unsplash&logoColor=white" alt="Unsplash" />
   <img src="https://img.shields.io/badge/Wikimedia-Commons-006699?style=flat-square&logo=wikimediacommons&logoColor=white" alt="Wikimedia Commons" />
 </p>
@@ -27,6 +27,11 @@
 
 | Tệp | Món/trang | Tác giả | Giấy phép | Nguồn |
 |---|---|---|---|---|
+| `pages/hero.webp`, `pages/hero-m.webp` | Trang chủ, ảnh chia sẻ `og.jpg` | Markus Winkler | Unsplash License | [unsplash](https://unsplash.com/photos/white-noodles-with-meat-and-vegetables-on-white-ceramic-bowl-dq03aws4SmY?utm_source=ra_restaurant_demo&utm_medium=referral) |
+| `pages/story.webp`, `pages/story-m.webp` | Trang chủ, đăng nhập | Elist Nguyen | Unsplash License | [unsplash](https://unsplash.com/photos/cozy-cafe-interior-with-wooden-tables-and-chairs-j0VoSmZLjc4?utm_source=ra_restaurant_demo&utm_medium=referral) |
+| `pages/menu-hero.webp`, `pages/menu-hero-m.webp` | Trang thực đơn | Vy Huynh | Unsplash License | [unsplash](https://unsplash.com/photos/white-ceramic-bowl-with-soup-and-green-leaves-rcHHKG01IPY?utm_source=ra_restaurant_demo&utm_medium=referral) |
+| `pages/booking-hero.webp`, `pages/booking-hero-m.webp` | Trang đặt bàn | Elist Nguyen | Unsplash License | [unsplash](https://unsplash.com/photos/rustic-wooden-table-with-overhead-lamps-in-dimly-lit-room-YISEqk2Zbq4?utm_source=ra_restaurant_demo&utm_medium=referral) |
+| `pages/combo-hero.webp`, `pages/combo-hero-m.webp` | Trang combo | HACA Wedding Film | Unsplash License | [unsplash](https://unsplash.com/photos/vietnamese-feast-with-assorted-traditional-dishes-LCNjZNTRp78?utm_source=ra_restaurant_demo&utm_medium=referral) |
 | `combos/ban-tiec-de-vuong.webp` | Bàn Tiệc Đế Vương | M F | Unsplash License | [unsplash](https://unsplash.com/photos/long-dining-table-with-festive-flowers-fb0_wj2MZk4?utm_source=ra_restaurant_demo&utm_medium=referral) |
 | `menu/banh-cuon.webp` | Bánh cuốn *(gần đúng)* | G3meaux UWU | Unsplash License | [unsplash](https://unsplash.com/photos/a-white-plate-topped-with-dumplings-covered-in-sauce-RJJXmIwoKWs?utm_source=ra_restaurant_demo&utm_medium=referral) |
 | `menu/banh-flan.webp` | Bánh flan | Felippe Lopes | Unsplash License | [unsplash](https://unsplash.com/photos/a-small-dessert-on-a-white-plate-on-a-wooden-table-TqPdzQ00I0U?utm_source=ra_restaurant_demo&utm_medium=referral) |

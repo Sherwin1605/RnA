@@ -3,7 +3,7 @@ use App\Core\Flash;
 
 $isHome = ($bodyClass ?? '') === 'home-lacaph';
 $headerVariant = 'solid'; // header luôn nền riêng, ảnh không chạy dưới header
-$pageTitle = isset($title) && $title !== '' ? $title . ' · R&A' : 'R&A — Nhà hàng Việt truyền thống';
+$pageTitle = isset($title) && $title !== '' ? $title . ' · R&A' : 'R&A | Nhà hàng Việt: thực đơn, đặt bàn và combo tiệc';
 ?>
 <!doctype html>
 <html lang="vi" class="<?= e($bodyClass ?? '') ?>">
@@ -12,8 +12,8 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · R&A' : 'R&A — Nhà
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="theme-color" content="#ffffff">
-    <meta name="description" content="<?= e($metaDescription ?? 'R&A — nhà hàng Việt truyền thống ấm cúng. Thực đơn, combo, đặt bàn/tiệc trực tuyến và tư vấn thực đơn bằng AI.') ?>">
     <title><?= e($pageTitle) ?></title>
+<?php require __DIR__ . '/partials/seo.php'; ?>
     <link rel="icon" href="<?= asset('images/favicon.png') ?>" type="image/png">
     <link rel="apple-touch-icon" href="<?= asset('images/apple-touch-icon.png') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">

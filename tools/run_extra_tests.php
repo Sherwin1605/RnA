@@ -287,4 +287,55 @@ db()->exec("DELETE FROM combos WHERE id = $cid");
 check('TCX-28', 'Combo', 'Sửa combo có món đang ẩn vẫn giữ món đó trong danh sách', 'option của món ẩn được chọn sẵn',
     preg_match('/<option value="' . $hidItem . '"[^>]*selected/', $hidEdit['raw']) === 1, 'item=' . $hidItem);
 
+// TCX-29..34: SEO và trang chủ gọn
+$head = static function (string $path): array {
+    $ch = curl_init(BASE . $path);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Accept: text/html']]);
+    $raw = (string) curl_exec($ch);
+    $out = ['code' => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'location' => (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL), 'type' => (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE), 'raw' => $raw];
+    curl_close($ch);
+    return $out;
+};
+/** Dữ liệu có cấu trúc (JSON-LD) trong trang, gộp theo @type. */
+$structured = static function (string $html): array {
+    preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $m);
+    $out = [];
+    foreach ($m[1] as $json) {
+        foreach (json_decode($json, true)['@graph'] ?? [] as $node) $out[$node['@type']] = $node;
+    }
+    return $out;
+};
+$dish = db()->query("SELECT id, name, price FROM menu_items WHERE name = 'Phở bò tái'")->fetch(PDO::FETCH_ASSOC);
+$pretty = '/menu/pho-bo-tai-' . $dish['id'];
+$moved = $head('/menu/' . $dish['id']);
+$wrong = $head('/menu/ten-cu-' . $dish['id']);
+$dishPage = $head($pretty);
+check('TCX-29', 'SEO', 'Địa chỉ món có tên không dấu; địa chỉ cũ chuyển hướng vĩnh viễn', '301, 301, 200; món lạ 404',
+    $moved['code'] === 301 && str_ends_with($moved['location'], $pretty) && $wrong['code'] === 301 && $dishPage['code'] === 200 && $head('/menu/khong-co-that')['code'] === 404,
+    $moved['code'] . ' ' . $moved['location'] . ' ' . $wrong['code'] . ' ' . $dishPage['code']);
+$ld = $structured($dishPage['raw']);
+check('TCX-30', 'SEO', 'Trang món có canonical, ảnh chia sẻ, mô tả riêng và dữ liệu có cấu trúc', 'MenuItem đúng tên và giá, BreadcrumbList',
+    str_contains($dishPage['raw'], '<link rel="canonical" href="' . BASE . $pretty . '">') && preg_match('#property="og:image" content="http[^"]+/menu/#', $dishPage['raw']) === 1
+    && ($ld['MenuItem']['name'] ?? '') === $dish['name'] && (float) ($ld['MenuItem']['offers']['price'] ?? 0) === (float) $dish['price'] && isset($ld['BreadcrumbList']), json_encode(array_keys($ld)));
+$homePage = $head('/');
+$place = $structured($homePage['raw'])['Restaurant'] ?? [];
+check('TCX-31', 'SEO', 'Trang chủ khai báo nhà hàng, không đưa địa chỉ và số điện thoại minh hoạ cho máy tìm kiếm', 'Restaurant có giờ mở cửa, không có telephone/address',
+    ($place['name'] ?? '') === 'R&A' && isset($place['openingHoursSpecification']) && !isset($place['telephone']) && !isset($place['address']), json_encode(array_keys($place)));
+$robots = $head('/robots.txt');
+$map = $head('/sitemap.xml');
+$xml = @simplexml_load_string($map['raw']);
+$locs = [];
+foreach ($xml ? $xml->url : [] as $u) $locs[] = (string) $u->loc;
+check('TCX-32', 'SEO', 'robots.txt trỏ tới sitemap; sitemap có đủ món đang bán, không có trang riêng tư', "đủ $items món",
+    $robots['code'] === 200 && str_contains($robots['raw'], 'Sitemap: ' . BASE . '/sitemap.xml') && str_starts_with($robots['type'], 'text/plain')
+    && count(array_filter($locs, static fn (string $l): bool => str_contains($l, '/menu/'))) === $items && in_array(BASE . $pretty, $locs, true) && !preg_match('#/(admin|login|profile|bookings)#', implode(' ', $locs)),
+    count($locs) . ' địa chỉ');
+$noindex = static fn (string $path): bool => str_contains($head($path)['raw'], '<meta name="robots" content="noindex');
+check('TCX-33', 'SEO', 'Trang đăng nhập, kết quả tìm kiếm và trang lỗi không vào chỉ mục; trang công khai thì có', 'noindex x3, index x3',
+    $noindex('/login') && $noindex('/menu?q=pho') && $noindex('/khong-ton-tai') && !$noindex('/') && !$noindex('/menu') && !$noindex($pretty), '');
+preg_match('#<section class="home-section home-hero.*?</section>#s', $homePage['raw'], $hero);
+check('TCX-34', 'Trang chủ', 'Màn hình đầu chỉ có một ô hỏi AI và một nút Đặt bàn; tối đa 4 phần', '1 ô, 1 nút, <= 4 phần',
+    substr_count($hero[0] ?? '', 'data-hero-ai-form') === 1 && substr_count($hero[0] ?? '', '/bookings/create') === 1 && !str_contains($hero[0] ?? '', '/ai"') && substr_count($homePage['raw'], ' data-section') <= 4,
+    substr_count($homePage['raw'], ' data-section') . ' phần');
+
 exit(finish_summary());

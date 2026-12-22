@@ -38,7 +38,7 @@ final class AiController extends Controller
                 'name' => (string) $row['name'],
                 'price' => format_money($row['price']),
                 'image' => dish_image($row['image_path'] ?? null),
-                'url' => url('/menu/' . (int) $row['id']),
+                'url' => dish_url($row),
             ];
         }
 

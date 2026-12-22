@@ -17,7 +17,7 @@ $heading = $activeCategory !== null ? (string) $activeCategory['name'] : 'Thực
 $priceOptions = [50000 => 'Dưới 50.000 ₫', 100000 => 'Dưới 100.000 ₫', 200000 => 'Dưới 200.000 ₫', 300000 => 'Dưới 300.000 ₫'];
 ?>
 <section class="page-hero">
-    <div class="page-hero__media"><img src="<?= asset('images/pages/menu-hero.webp') ?>" alt="" width="1800" height="900"></div>
+    <div class="page-hero__media"><img src="<?= asset('images/pages/menu-hero.webp') ?>" srcset="<?= asset('images/pages/menu-hero-m.webp') ?> 900w, <?= asset('images/pages/menu-hero.webp') ?> 1800w" sizes="100vw" alt="" width="1800" height="900" fetchpriority="high"></div>
     <div class="container-ra">
         <span class="kicker kicker--light"><span class="kicker-index">01</span>Thực đơn</span>
         <h1 class="page-hero__title"><?= e($heading) ?></h1>

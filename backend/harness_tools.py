@@ -673,11 +673,36 @@ def _selection_total(selection: list[Any]) -> dict[str, Any]:
     return {"lines": lines, "not_found": not_found, "total": sum(line["amount"] for line in lines) if complete else None}
 
 
+def _price_order(args: dict[str, Any], user_message: str) -> str:
+    """price_asc, price_desc hoặc rỗng; đọc cả lời khách vì mô hình có thể quên truyền sort_by."""
+    requested = str(args.get("sort_by") or "").strip().lower()
+    if requested in ("price_asc", "price_desc"):
+        return requested
+    text = user_message.casefold()
+    if re.search(r"(rẻ|thấp) nhất", text):
+        return "price_asc"
+    if re.search(r"(đắt|mắc|cao) nhất", text):
+        return "price_desc"
+    return ""
+
+
+def _sort_matches(scored: list[tuple[float, dict[str, Any]]], price_order: str, kw_tokens: list[str]) -> None:
+    if price_order:
+        # Xếp theo giá thì món chỉ hơi liên quan sẽ nhảy lên đầu: có món trùng tên thì chỉ giữ món trùng tên.
+        named = [pair for pair in scored if set(kw_tokens) <= set(hybrid_rag.normalize_vi_text(pair[1]["name"]).split())]
+        scored[:] = named or scored
+        direction = -1 if price_order == "price_desc" else 1
+        scored.sort(key=lambda pair: (direction * pair[1]["price"], -pair[0]))
+    else:
+        scored.sort(key=lambda pair: (-pair[0], pair[1]["price"]))
+
+
 def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") -> dict[str, Any]:
     selection = args.get("selection")
     if isinstance(selection, list) and selection:
         return {"ok": True, "selection_total": _selection_total(selection)}
 
+    price_order = _price_order(args, user_message)
     keyword = str(args.get("keyword") or "").strip()
     semantic_input = str(args.get("query") or "").strip()
     max_price = float(args.get("max_price") or 0)
@@ -860,7 +885,7 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
             )
         )
 
-    matched_dishes.sort(key=lambda pair: (-pair[0], pair[1]["price"]))
+    _sort_matches(matched_dishes, price_order, kw_tokens)
     dishes_out = [d for _, d in matched_dishes[:limit]]
 
     matched_combos_scored: list[tuple[float, dict[str, Any]]] = []
@@ -928,7 +953,7 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
             )
         )
 
-    matched_combos_scored.sort(key=lambda pair: (-pair[0], pair[1]["price"]))
+    _sort_matches(matched_combos_scored, price_order, kw_tokens)
     matched_combos = [c for _, c in matched_combos_scored]
 
     return {

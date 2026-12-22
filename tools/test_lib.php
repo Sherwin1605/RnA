@@ -182,6 +182,7 @@ function page(string $path, ?string $jar = null): array
     }
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => str_starts_with($path, '/menu/'), // /menu/1 chuyển sang địa chỉ có tên món
         CURLOPT_TIMEOUT => 40,
         CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
     ]);
