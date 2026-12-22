@@ -224,9 +224,13 @@ $statusLabels = [
                                 <td class="fw-semibold text-nowrap"><?= e(format_money($wl['amount'] ?? 0)) ?></td>
                                 <td class="small"><?= e(truncate((string) ($wl['content'] ?? ''), 80)) ?></td>
                                 <td>
-                                    <span class="badge <?= !empty($wl['processed_at']) ? 'text-bg-success' : 'text-bg-warning' ?>">
-                                        <?= !empty($wl['processed_at']) ? 'Đã xử lý' : 'Đang chờ' ?>
-                                    </span>
+                                    <?php [$wlLabel, $wlTone] = empty($wl['processed_at']) ? ['Chờ gửi lại', 'warning'] : match ((string) $wl['status']) {
+                                        'unmatched' => ['Chưa khớp đơn', 'danger'],
+                                        'underpaid' => ['Thiếu tiền', 'danger'],
+                                        'ignored' => ['Bỏ qua', 'secondary'],
+                                        default => ['Đã xử lý', 'success'],
+                                    }; ?>
+                                    <span class="badge text-bg-<?= $wlTone ?>"><?= $wlLabel ?></span>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

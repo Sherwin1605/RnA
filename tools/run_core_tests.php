@@ -111,11 +111,12 @@ check('TC-08', 'AI tư vấn', 'Câu hỏi mơ hồ/ép điều kiện, kiểm t
 
 // Clean up any leftovers from an interrupted TC-09/TC-10 run so the
 // fixed test date cannot produce a false 409 conflict.
-db()->exec("DELETE FROM reservations WHERE reservation_date = '2028-06-02'");
+$bookingDay = (new DateTime('+150 days'))->format('Y-m-d');
+db()->exec("DELETE FROM reservations WHERE special_requests LIKE 'TC-09%' OR special_requests LIKE 'TC-10%'");
 
 // TC-09: create booking
 $booking = req('POST', '/api/bookings', [
-    'reservation_date' => '2028-06-02',
+    'reservation_date' => $bookingDay,
     'start_time' => '18:00',
     'end_time' => '19:00',
     'party_size' => 2,
@@ -136,7 +137,7 @@ $tables = db()->prepare('select table_id from reservation_tables where reservati
 $tables->execute([$bookingId]);
 $tableIds = array_map('intval', $tables->fetchAll(PDO::FETCH_COLUMN));
 $conflict = req('POST', '/api/bookings', [
-    'reservation_date' => '2028-06-02',
+    'reservation_date' => $bookingDay,
     'start_time' => '18:00',
     'end_time' => '19:00',
     'party_size' => 2,

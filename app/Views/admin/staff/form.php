@@ -26,8 +26,8 @@
             <div class="col-md-3">
                 <label class="form-label" for="role_id">Vai trò</label>
                 <select class="form-select" id="role_id" name="role_id" required>
-                    <?php foreach ($roles as $role): ?>
-                        <option value="<?= (int) ($role['id'] ?? 0) ?>" <?= selected(old('role_id', $staff['role_id'] ?? 0), $role['id'] ?? 0) ?>><?= e((string) ($role['name'] ?? '')) ?></option>
+                    <?php foreach ($roles as $roleId => $roleName): ?>
+                        <option value="<?= (int) $roleId ?>" <?= selected(old('role_id', $staff['role_id'] ?? 0), $roleId) ?>><?= e((string) $roleName) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>

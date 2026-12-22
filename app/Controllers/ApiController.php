@@ -14,7 +14,8 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Validator;
 use App\Services\AiService;
-use App\Services\PaymentService;
+use App\Services\BookingException;
+use App\Services\BookingService;
 use App\Services\ReportService;
 use App\Services\SepayService;
 
@@ -275,92 +276,17 @@ final class ApiController
         if ($customer === null) {
             Response::json(['success' => false, 'error' => 'Customer profile not found.'], 409);
         }
-        $data = self::request()->jsonBody();
-        $validator = new Validator($data, ['reservation_date' => 'Ngày đặt', 'start_time' => 'Giờ bắt đầu', 'end_time' => 'Giờ kết thúc', 'party_size' => 'Số khách']);
-        $validator->required('reservation_date')->required('start_time')->required('end_time')->required('party_size')->integer('party_size');
-        $partySize = (int) ($data['party_size'] ?? 0);
-        if ($partySize < 1 || $partySize > 20) {
-            $validator->errors['party_size'][] = 'Số khách phải từ 1 đến 20.';
+        ['errors' => $errors, 'booking' => $booking] = BookingService::validate(self::request()->jsonBody());
+        if ($errors !== []) {
+            Response::json(['success' => false, 'error' => reset($errors)[0], 'errors' => $errors], 422);
         }
-        if (!$validator->passes()) {
-            Response::json(['success' => false, 'errors' => $validator->errors()], 422);
-        }
-        $start = self::parseTime((string) ($data['start_time'] ?? ''));
-        $end = self::parseTime((string) ($data['end_time'] ?? ''));
-        if ($start === null || $end === null || $end <= $start) {
-            Response::json(['success' => false, 'error' => 'Invalid time range.'], 422);
-        }
-        $date = (string) ($data['reservation_date'] ?? '');
-        if ($date === '' || strtotime($date) < strtotime(date('Y-m-d'))) {
-            Response::json(['success' => false, 'error' => 'Date must be today or later.'], 422);
-        }
-        $tableIds = array_values(array_filter((array) ($data['table_ids'] ?? []), 'is_numeric'));
-        $tableIds = array_map('intval', $tableIds);
-        if ($tableIds === []) {
-            $tables = Database::fetchAll('SELECT id, capacity FROM tables WHERE is_active = 1 AND capacity >= %s ORDER BY capacity ASC', [$partySize]);
-            foreach ($tables as $table) {
-                if (self::tableFree((int) $table['id'], $date, $start->format('H:i:s'), $end->format('H:i:s'))) {
-                    $tableIds[] = (int) $table['id'];
-                    break;
-                }
-            }
-        }
-        if ($tableIds === []) {
-            Response::json(['success' => false, 'error' => 'No table available for the requested time.'], 409);
-            return;
-        }
-        foreach ($tableIds as $tableId) {
-            if (!self::tableFree($tableId, $date, $start->format('H:i:s'), $end->format('H:i:s'))) {
-                Response::json(['success' => false, 'error' => 'Table is no longer available.'], 409);
-                return;
-            }
+        try {
+            $created = BookingService::create((int) $customer['id'], (int) $user['id'], $booking);
+        } catch (BookingException $e) {
+            Response::json(['success' => false, 'error' => $e->getMessage()], (int) $e->getCode());
         }
 
-        $deposit = ($data['reservation_type'] ?? 'table') === 'party' || $partySize >= 6
-            ? (float) min(500000, max(200000, $partySize * 40000))
-            : 0.0;
-        $code = 'RB' . date('ymd') . strtoupper(bin2hex(random_bytes(3)));
-        while (Database::fetchOne('SELECT id FROM reservations WHERE code = %s', [$code]) !== null) {
-            $code = 'RB' . date('ymd') . strtoupper(bin2hex(random_bytes(3)));
-        }
-
-        $reservationId = Database::transaction(function () use ($customer, $user, $data, $partySize, $date, $start, $end, $tableIds, $deposit, $code): int {
-            Database::execute(
-                'INSERT INTO reservations (code, customer_id, staff_id, reservation_type, title, party_size, reservation_date, start_time, end_time, zone_id, special_requests, deposit_amount, deposit_paid, status, created_by)
-                 VALUES (%s, %s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s)',
-                [
-                    $code,
-                    $customer['id'],
-                    (string) ($data['reservation_type'] ?? 'table'),
-                    'Đặt bàn/tiệc trực tuyến',
-                    $partySize,
-                    $date,
-                    $start->format('H:i:s'),
-                    $end->format('H:i:s'),
-                    !empty($data['zone_id']) ? (int) $data['zone_id'] : null,
-                    $data['special_requests'] ?? null,
-                    $deposit,
-                    'pending',
-                    $user['id'],
-                ],
-            );
-            $reservationId = (int) Database::lastId();
-            foreach ($tableIds as $tableId) {
-                if (self::tableFree($tableId, $date, $start->format('H:i:s'), $end->format('H:i:s'))) {
-                    Database::execute('INSERT INTO reservation_tables (reservation_id, table_id) VALUES (%s, %s)', [$reservationId, $tableId]);
-                }
-            }
-            if ($deposit > 0) {
-                $invoice = PaymentService::createDepositInvoice($reservationId, $deposit, 'sepay');
-                Database::execute(
-                    'INSERT INTO payments (invoice_id, reservation_id, provider, provider_reference, amount, method, status) VALUES (%s, %s, %s, %s, %s, %s, %s)',
-                    [$invoice['id'], $reservationId, 'sepay', 'PEND' . date('ymd') . strtoupper(bin2hex(random_bytes(3))), $deposit, 'sepay', 'pending'],
-                );
-            }
-            return $reservationId;
-        });
-
-        Response::json(['success' => true, 'data' => ['id' => (int) $reservationId, 'code' => $code]], 201);
+        Response::json(['success' => true, 'data' => ['id' => $created['id'], 'code' => $created['code']]], 201);
     }
 
     public static function orders(): void
@@ -617,26 +543,7 @@ final class ApiController
             // SePay chỉ coi là thành công khi thân phản hồi đúng {"success": true}.
             Response::json(['success' => true], 200);
         }
-        Response::json($result, 401);
-    }
-
-    private static function parseTime(string $value): ?\DateTime
-    {
-        if (!preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', $value)) {
-            return null;
-        }
-        $time = \DateTime::createFromFormat('H:i', $value);
-        return $time === false ? null : $time;
-    }
-
-    private static function tableFree(int $tableId, string $date, string $start, string $end): bool
-    {
-        $overlap = Database::fetchOne(
-            'SELECT 1 FROM reservation_tables rt JOIN reservations r ON r.id = rt.reservation_id
-             WHERE rt.table_id = %s AND r.reservation_date = %s AND r.status NOT IN (%s, %s)
-               AND r.start_time < %s AND r.end_time > %s LIMIT 1',
-            [$tableId, $date, 'cancelled', 'no_show', $end, $start],
-        );
-        return $overlap === null;
+        // Lỗi tạm thời trả 503 để SePay gửi lại; lỗi xác thực trả 401.
+        Response::json(['success' => false, 'error' => $result['error']], !empty($result['retry']) ? 503 : 401);
     }
 }

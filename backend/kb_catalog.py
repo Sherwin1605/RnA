@@ -148,7 +148,7 @@ def _static_policy_documents(zones: list[dict[str, Any]], tables: list[dict[str,
                 "Nhà hàng R&A hỗ trợ 2 hình thức đặt chỗ trực tuyến hoặc trực tiếp qua Trợ lý AI:\n"
                 "- **Đặt bàn thường (table)**: Phù hợp nhóm nhỏ từ 1 đến 5 khách dùng bữa hàng ngày.\n"
                 "- **Đặt tiệc / đoàn đông (party)**: Phù hợp sinh nhật, liên hoan, tiếp khách, họp mặt gia đình từ 6 khách trở lên hoặc có đặt trước Combo.\n"
-                "- Thời lượng mỗi lượt đặt bàn tiêu chuẩn là 2 giờ (có thể chọn khung giờ từ 10:00 đến 21:30).\n"
+                "- Thời lượng mỗi lượt đặt bàn tiêu chuẩn là 2 giờ (giờ đến từ 10:00 đến 21:15, nhận đặt trước tối đa 180 ngày).\n"
                 "- Nếu số khách vượt sức chứa 1 bàn đơn, hệ thống tự động đề xuất ghép các bàn trống liền kề trong cùng khu vực.\n\n"
                 "## 2. Biểu phí đặt cọc tự động theo quy mô và khung giờ\n"
                 "Để đảm bảo giữ bàn và chuẩn bị nguyên liệu tươi, nhà hàng áp dụng biểu phí đặt cọc minh bạch:\n"
@@ -297,7 +297,7 @@ def build_live_catalog() -> list[dict[str, Any]]:
 
         combo_item_rows = conn.execute(
             """
-            SELECT ci.combo_id, COALESCE(m.name, ci.item_name) AS dish_name,
+            SELECT ci.combo_id, ci.menu_item_id, COALESCE(m.name, ci.item_name) AS dish_name,
                    ci.quantity, ci.note
             FROM combo_items ci
             LEFT JOIN menu_items m ON m.id = ci.menu_item_id
@@ -415,7 +415,14 @@ def build_live_catalog() -> list[dict[str, Any]]:
             f"{d['dish_name']}" + (f" x{d['quantity']}" if int(d.get("quantity") or 1) > 1 else "")
             for d in dishes
         )
-        profile = analyze_dietary_profile(name, f"{desc} {dish_list_str}", "Combo", [d["dish_name"] for d in dishes])
+        recipe_names = [
+            str(r["ingredient_name"]) for d in dishes for r in recipes_by_item.get(int(d["menu_item_id"] or 0), [])
+        ]
+        profile = analyze_dietary_profile(
+            name, f"{desc} {dish_list_str}", "Combo", [d["dish_name"] for d in dishes] + recipe_names
+        )
+        if not dishes:
+            profile["dietary_tags"] = []  # chưa biết món thì không gắn nhãn "không hải sản", "ăn chay"...
 
         body_parts = [
             f"Combo: {code} — {name} | Phân khúc: {segment_labels.get(segment, segment)} | Giá: {int(round(price)):,} VND.",
@@ -424,7 +431,9 @@ def build_live_catalog() -> list[dict[str, Any]]:
             desc,
             f"Các món trong combo: {dish_list_str}." if dish_list_str else "",
             (
-                f"Lưu ý dị ứng combo: có thành phần {', '.join(profile['allergens'])}."
+                "Lưu ý dị ứng combo: chưa có danh sách món nên chưa xác minh được dị ứng; khách có kiêng khem cần hỏi nhà hàng."
+                if not dishes
+                else f"Lưu ý dị ứng combo: có thành phần {', '.join(profile['allergens'])}."
                 if profile["allergens"]
                 else "Lưu ý dị ứng combo: không có hải sản giáp xác."
             ),

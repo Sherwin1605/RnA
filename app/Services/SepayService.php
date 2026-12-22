@@ -17,6 +17,10 @@ final class SepayService
 {
     /**
      * Verify and process a SePay IPN webhook. The IPN is idempotent by event id.
+     *
+     * Giao dịch chỉ được đánh dấu đã xử lý (processed_at) khi mọi bước xong. Nếu hỏng giữa chừng,
+     * kết quả có 'retry' => true để controller trả 503 và SePay gửi lại, lần sau sẽ xử lý tiếp.
+     * Cột status ghi kết quả đối soát: matched, underpaid, unmatched, ignored.
      */
     public static function handleIpn(array $payload, ?string $rawBody = null, ?string $signature = null, ?string $secretKey = null, ?string $authorization = null, ?string $timestamp = null): array
     {
@@ -89,8 +93,8 @@ final class SepayService
         if ($notificationType !== '') {
             $eventId = $notificationType . ':' . $eventId;
         }
-        $existing = Database::fetchOne('SELECT id FROM sepay_webhook_logs WHERE event_id = %s', [$eventId]);
-        if ($existing !== null) {
+        $existing = Database::fetchOne('SELECT processed_at FROM sepay_webhook_logs WHERE event_id = %s', [$eventId]);
+        if ($existing !== null && $existing['processed_at'] !== null) {
             return ['success' => true, 'duplicate' => true, 'event_id' => $eventId];
         }
 
@@ -101,20 +105,25 @@ final class SepayService
 
         Database::execute(
             'INSERT INTO sepay_webhook_logs (event_id, transaction_id, code, amount, content, status, raw, processed_at)
-             VALUES (%s, %s, %s, %s, %s, %s, %s, NULL)',
+             VALUES (%s, %s, %s, %s, %s, %s, %s, NULL)
+             ON CONFLICT (event_id) DO NOTHING',
             [$eventId, $transactionId, $reference, $amount, substr((string) ($payload['transfer_message'] ?? ''), 0, 1000), $status, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
         );
 
         if ($notificationType !== '' && $notificationType !== 'ORDER_PAID') {
             // Ví dụ TRANSACTION_VOID: chỉ ghi log, không đánh dấu đã thanh toán.
-            Database::execute('UPDATE sepay_webhook_logs SET processed_at = NOW() WHERE event_id = %s', [$eventId]);
+            self::markProcessed($eventId, 'ignored');
             return ['success' => true, 'ignored' => $notificationType, 'event_id' => $eventId];
         }
 
         // Luồng Agentic AI Harness: mã nội dung AIDEP... khớp yêu cầu đặt bàn từ Trợ lý AI.
         if (str_starts_with(strtoupper(trim($reference)), 'AIDEP')) {
             $harnessRes = AiService::dispatchSepayEvent($reference, $eventId, $amount, $payload);
-            Database::execute('UPDATE sepay_webhook_logs SET processed_at = NOW() WHERE event_id = %s', [$eventId]);
+            if (empty($harnessRes['ok'])) {
+                return ['success' => false, 'retry' => true, 'error' => 'Chưa ghi được giao dịch, vui lòng gửi lại.', 'event_id' => $eventId];
+            }
+            $matched = !empty($harnessRes['matched']);
+            self::markProcessed($eventId, !$matched ? 'unmatched' : (($harnessRes['amount_ok'] ?? true) ? 'matched' : 'underpaid'));
             AuditService::log('payment.sepay_ai_harness', 'ai_action_requests', isset($harnessRes['action_id']) ? (int) $harnessRes['action_id'] : null, null, [
                 'event_id' => $eventId,
                 'reference' => $reference,
@@ -123,7 +132,7 @@ final class SepayService
             ]);
             return [
                 'success' => true,
-                'matched' => (bool) ($harnessRes['matched'] ?? false),
+                'matched' => $matched,
                 'event_id' => $eventId,
                 'ai_harness' => $harnessRes,
             ];
@@ -132,7 +141,7 @@ final class SepayService
         $payment = self::findPaymentForReference($reference);
         if ($payment === null) {
             Logger::warning('Sepay IPN for unknown payment', ['reference' => $reference, 'event_id' => $eventId]);
-            Database::execute('UPDATE sepay_webhook_logs SET processed_at = NOW() WHERE event_id = %s', [$eventId]);
+            self::markProcessed($eventId, 'unmatched');
             return ['success' => true, 'matched' => false, 'event_id' => $eventId];
         }
 
@@ -141,11 +150,16 @@ final class SepayService
         $isPaidAmount = $amount + 0.001 >= (float) $payment['amount'];
 
         if (!$isPaidAmount) {
-            Database::execute('UPDATE sepay_webhook_logs SET processed_at = NOW() WHERE event_id = %s', [$eventId]);
+            self::markProcessed($eventId, 'underpaid');
             return ['success' => true, 'matched' => true, 'amount_ok' => false, 'event_id' => $eventId];
         }
 
-        Database::transaction(static function () use ($payment, $invoiceId, $reservationId, $amount, $eventId, $payload, $status): void {
+        $recorded = Database::transaction(static function () use ($payment, $invoiceId, $reservationId, $amount, $eventId, $payload): bool {
+            // Hai lần gửi trùng đến cùng lúc: lượt sau chờ ở đây rồi thấy đã xử lý và dừng.
+            $log = Database::fetchOne('SELECT processed_at FROM sepay_webhook_logs WHERE event_id = %s FOR UPDATE', [$eventId]);
+            if ($log !== null && $log['processed_at'] !== null) {
+                return false;
+            }
             Database::execute(
                 'UPDATE payments SET status = %s, paid_at = COALESCE(paid_at, NOW()), webhook_payload = %s WHERE id = %s',
                 ['paid', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $payment['id']],
@@ -178,12 +192,21 @@ final class SepayService
                 }
             }
 
-            Database::execute('UPDATE sepay_webhook_logs SET processed_at = NOW() WHERE event_id = %s', [$eventId]);
+            self::markProcessed($eventId, 'matched');
+            return true;
         });
+        if (!$recorded) {
+            return ['success' => true, 'duplicate' => true, 'event_id' => $eventId];
+        }
 
         AuditService::log('payment.sepay_ipn', 'payments', (int) $payment['id'], null, ['event_id' => $eventId, 'amount' => $amount]);
 
         return ['success' => true, 'matched' => true, 'payment_id' => (int) $payment['id'], 'event_id' => $eventId];
+    }
+
+    private static function markProcessed(string $eventId, string $outcome): void
+    {
+        Database::execute('UPDATE sepay_webhook_logs SET processed_at = NOW(), status = %s WHERE event_id = %s', [$outcome, $eventId]);
     }
 
     private static function findPaymentForReference(string $reference): ?array

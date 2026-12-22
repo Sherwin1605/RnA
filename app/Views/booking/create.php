@@ -8,6 +8,10 @@ $zonesById = [];
 foreach ($zones as $zone) {
     $zonesById[(int) $zone['id']] = (string) $zone['name'];
 }
+use App\Services\BookingService;
+
+// Sau 17:30 thì giờ mặc định 18:00 đã sát hoặc đã qua, nên gợi ý ngày mai.
+$defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : date('Y-m-d');
 ?>
 <section class="page-hero page-hero--compact">
     <div class="page-hero__media"><img src="<?= asset('images/pages/booking-hero.webp') ?>" onerror="this.onerror=null;this.src='<?= asset('images/booking.jpg') ?>'" alt="" width="1800" height="900"></div>
@@ -45,7 +49,7 @@ foreach ($zones as $zone) {
                 <div class="form-grid-2">
                     <div class="field">
                         <label for="reservation_date">Ngày đặt</label>
-                        <input type="date" id="reservation_date" name="reservation_date" min="<?= e(date('Y-m-d')) ?>" value="<?= e((string) old('reservation_date', date('Y-m-d'))) ?>" required>
+                        <input type="date" id="reservation_date" name="reservation_date" min="<?= e(date('Y-m-d')) ?>" max="<?= e(date('Y-m-d', strtotime('+' . BookingService::MAX_DAYS_AHEAD . ' days'))) ?>" value="<?= e((string) old('reservation_date', $defaultDate)) ?>" required>
                     </div>
                     <div class="field">
                         <label for="party_size">Số khách</label>
@@ -54,11 +58,13 @@ foreach ($zones as $zone) {
                     </div>
                     <div class="field">
                         <label for="start_time">Giờ bắt đầu</label>
-                        <input type="time" id="start_time" name="start_time" value="<?= e((string) old('start_time', '18:00')) ?>" required>
+                        <input type="time" id="start_time" name="start_time" min="<?= BookingService::OPEN_TIME ?>" max="<?= BookingService::LAST_START_TIME ?>" value="<?= e((string) old('start_time', '18:00')) ?>" required>
+                        <span class="hint">Nhận khách từ <?= BookingService::OPEN_TIME ?> đến <?= BookingService::LAST_START_TIME ?>.</span>
                     </div>
                     <div class="field">
                         <label for="end_time">Giờ kết thúc</label>
-                        <input type="time" id="end_time" name="end_time" value="<?= e((string) old('end_time', '20:00')) ?>" required>
+                        <input type="time" id="end_time" name="end_time" min="<?= BookingService::OPEN_TIME ?>" max="<?= BookingService::CLOSE_TIME ?>" value="<?= e((string) old('end_time', '20:00')) ?>" required>
+                        <span class="hint">Nhà hàng đóng cửa lúc <?= BookingService::CLOSE_TIME ?>.</span>
                     </div>
                 </div>
             </fieldset>

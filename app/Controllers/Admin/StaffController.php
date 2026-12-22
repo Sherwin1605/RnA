@@ -19,6 +19,36 @@ final class StaffController extends Controller
         return new Request();
     }
 
+    /** Vai trò chỉ người có quyền user.manage (quản trị viên) mới được gán hoặc chỉnh sửa. */
+    private const PRIVILEGED_ROLES = ['admin', 'manager'];
+
+    /** @return array<int, string> id => tên các vai trò mà người đang đăng nhập được phép gán */
+    private function assignableRoles(): array
+    {
+        $roles = array_column(Database::fetchAll('SELECT id, name FROM roles ORDER BY name'), 'name', 'id');
+        return $this->can('user.manage')
+            ? $roles
+            : array_filter($roles, static fn (string $name): bool => !in_array($name, self::PRIVILEGED_ROLES, true));
+    }
+
+    /** Dừng với 403 nếu vai trò tồn tại nhưng vượt quyền người đang đăng nhập. */
+    private function guardRole(int $roleId): void
+    {
+        if (!isset($this->assignableRoles()[$roleId]) && Database::fetchOne('SELECT id FROM roles WHERE id = %s', [$roleId]) !== null) {
+            Response::abort(403, 'Chỉ quản trị viên được tạo hoặc chỉnh sửa tài khoản quản trị và quản lý.');
+        }
+    }
+
+    /** @param array<string, mixed> $data */
+    private function requireKnownRole(Validator $validator, array $data): void
+    {
+        $roleId = (int) ($data['role_id'] ?? 0);
+        $this->guardRole($roleId);
+        if (!isset($this->assignableRoles()[$roleId])) {
+            $validator->errors['role_id'][] = 'Vai trò không hợp lệ.';
+        }
+    }
+
     public function index(): void
     {
         $this->requirePermission('staff.manage');
@@ -30,7 +60,7 @@ final class StaffController extends Controller
              JOIN roles r ON r.id = u.role_id
              ORDER BY s.employee_code',
         );
-        $this->view('admin/staff/index', ['staff' => $staff]);
+        $this->view('admin/staff/index', ['staff' => $staff, 'editableRoles' => $this->assignableRoles()]);
     }
 
     public function shifts(): void
@@ -88,7 +118,7 @@ final class StaffController extends Controller
         $this->requirePermission('staff.manage');
         $this->view('admin/staff/form', [
             'staff' => null,
-            'roles' => Database::fetchAll('SELECT id, name FROM roles ORDER BY name'),
+            'roles' => $this->assignableRoles(),
         ]);
     }
 
@@ -102,7 +132,8 @@ final class StaffController extends Controller
             ->required('email')->email('email')
             ->required('password')->min('password', 8)
             ->required('position')->required('employee_code')
-            ->required('role_id')->numeric('role_id');
+            ->required('role_id');
+        $this->requireKnownRole($validator, $data);
         if (!$validator->passes()) {
             Flash::keepOld($data);
             $this->errors($validator->errors());
@@ -145,9 +176,10 @@ final class StaffController extends Controller
         if ($staff === null) {
             Response::abort(404, 'Nhân viên không tồn tại.');
         }
+        $this->guardRole((int) $staff['role_id']);
         $this->view('admin/staff/form', [
             'staff' => $staff,
-            'roles' => Database::fetchAll('SELECT id, name FROM roles ORDER BY name'),
+            'roles' => $this->assignableRoles(),
         ]);
     }
 
@@ -164,10 +196,12 @@ final class StaffController extends Controller
         if ($staff === null) {
             Response::abort(404, 'Nhân viên không tồn tại.');
         }
+        $this->guardRole((int) $staff['role_id']);
 
         $data = $_POST;
         $validator = new Validator($data, ['full_name' => 'Họ và tên', 'position' => 'Vị trí']);
         $validator->required('full_name')->min('full_name', 3)->required('position');
+        $this->requireKnownRole($validator, $data);
         if (trim((string) ($data['password'] ?? '')) !== '') {
             $validator->min('password', 8);
         }
@@ -195,7 +229,7 @@ final class StaffController extends Controller
                 (int) $staff['user_id'],
             ]);
         }
-        $this->audit('staff.update', 'staff', (int) $id, ['position' => $staff['position']], ['position' => $data['position']]);
+        $this->audit('staff.update', 'staff', (int) $id, ['position' => $staff['position'], 'role_id' => (int) $staff['role_id']], ['position' => $data['position'], 'role_id' => (int) $data['role_id']]);
         Flash::set('success', 'Đã cập nhật nhân viên.');
         Response::redirect('/admin/staff');
     }

@@ -128,11 +128,29 @@ def _parse_hhmm(value: str) -> dt.time | None:
     return None
 
 
+# Nhận đặt chỗ trước tối đa bấy nhiêu ngày (khớp BookingService::MAX_DAYS_AHEAD bên PHP).
+MAX_DAYS_AHEAD = 180
+
+
+class NoTableAvailableError(RuntimeError):
+    """Khung giờ không còn đủ bàn trống cho yêu cầu đã được duyệt hoặc đã trả cọc."""
+
+
+def _booking_time_error(date: dt.date, start_t: dt.time) -> str | None:
+    """Lỗi về thời điểm đến (đã qua hoặc quá xa), None nếu hợp lệ."""
+    now = _now_vn()
+    if date == now.date() and start_t <= now.time():
+        return f"Khung giờ {start_t.strftime('%H:%M')} hôm nay đã qua (bây giờ là {now.strftime('%H:%M')}). Bạn chọn giờ muộn hơn nhé."
+    if date > now.date() + dt.timedelta(days=MAX_DAYS_AHEAD):
+        return f"Nhà hàng chỉ nhận đặt trước tối đa {MAX_DAYS_AHEAD} ngày."
+    return None
+
+
 def _compute_end_time(start_t: dt.time, end_time_str: str | None = None, duration_hours: float = 2.0) -> dt.time:
     if end_time_str:
         parsed = _parse_hhmm(end_time_str)
         if parsed and parsed > start_t:
-            return parsed
+            return min(parsed, dt.time(22, 0))
     base = dt.datetime.combine(dt.date(2000, 1, 1), start_t)
     mins = max(60, min(240, int(round(float(duration_hours or 2.0) * 60))))
     end_dt = base + dt.timedelta(minutes=mins)
@@ -274,13 +292,21 @@ def _extract_table_nos_arg(args: dict[str, Any]) -> list[str]:
     return []
 
 
+def _lock_active_tables(conn: Any) -> None:
+    """Xếp hàng các lượt ghi đặt bàn (AI và form web) để hai khách không cùng lấy một bàn."""
+    conn.execute("SELECT id FROM tables WHERE is_active = 1 ORDER BY id FOR UPDATE")
+
+
 def _find_free_tables(
     conn: Any,
     reservation_date: str,
     start_sql: str,
     end_sql: str,
     zone_name: str = "",
+    holder_user_id: int | None = None,
 ) -> dict[str, Any]:
+    """Bàn trống trong khung giờ. Bàn đang giữ cho yêu cầu chờ cọc/chờ duyệt cũng tính là bận,
+    trừ yêu cầu của chính `holder_user_id`."""
     zones = [dict(z) for z in conn.execute("SELECT id, name, description FROM zones WHERE is_active = 1 ORDER BY id").fetchall()]
     preferred_zone = _match_zone(zones, zone_name)
 
@@ -296,6 +322,24 @@ def _find_free_tables(
         (reservation_date, end_sql, start_sql),
     ).fetchall()
     busy_ids = {int(r["table_id"]) for r in busy_rows}
+    held_rows = conn.execute(
+        """
+        SELECT DISTINCT tid.value::int AS table_id
+        FROM ai_action_requests a
+        CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(a.payload->'table_ids', '[]'::jsonb)) AS tid(value)
+        WHERE a.action_type = 'create_booking'
+          AND (
+            (a.status IN ('awaiting_payment', 'awaiting_admin_approval') AND a.expires_at > NOW())
+            OR (a.status = 'awaiting_admin_approval' AND a.paid_amount > 0)
+          )
+          AND a.payload->>'reservation_date' = %s
+          AND (a.payload->>'start_time')::time < %s::time
+          AND (a.payload->>'end_time')::time > %s::time
+          AND a.user_id <> %s
+        """,
+        (reservation_date, end_sql, start_sql, int(holder_user_id or 0)),
+    ).fetchall()
+    busy_ids |= {int(r["table_id"]) for r in held_rows}
 
     all_tables = conn.execute(
         """
@@ -353,12 +397,16 @@ def _resolve_booking_plan(
     start_t = _parse_hhmm(start_str)
     if start_t is None or start_t < dt.time(10, 0) or start_t > dt.time(21, 15):
         return {"ok": False, "error": "Giờ đặt phải nằm trong khung mở cửa 10:00 – 21:15."}
+    time_error = _booking_time_error(parsed_date, start_t)
+    if time_error:
+        return {"ok": False, "error": time_error}
 
     end_t = _compute_end_time(start_t, end_str or None, float(args.get("duration_hours") or 2.0))
     start_sql = start_t.strftime("%H:%M:%S")
     end_sql = end_t.strftime("%H:%M:%S")
 
-    avail = _find_free_tables(conn, date_str, start_sql, end_sql, requested_zone)
+    holder_id = int((user_context or {}).get("id") or 0) or None
+    avail = _find_free_tables(conn, date_str, start_sql, end_sql, requested_zone, holder_id)
     pref_zone = avail["preferred_zone"]
     pref_zone_id = int(pref_zone["id"]) if pref_zone else None
 
@@ -653,7 +701,7 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
         combo_item_rows = (
             conn.execute(
                 """
-                SELECT ci.combo_id, COALESCE(m.name, ci.item_name) AS dish_name, ci.quantity
+                SELECT ci.combo_id, ci.menu_item_id, COALESCE(m.name, ci.item_name) AS dish_name, ci.quantity
                 FROM combo_items ci
                 LEFT JOIN menu_items m ON m.id = ci.menu_item_id
                 ORDER BY ci.combo_id, ci.sort_order, ci.id
@@ -668,8 +716,12 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
         recipes_by_item.setdefault(int(r["menu_item_id"]), []).append(dict(r))
 
     items_by_combo: dict[int, list[str]] = {}
+    ingredients_by_combo: dict[int, list[str]] = {}
     for ci in combo_item_rows:
-        items_by_combo.setdefault(int(ci["combo_id"]), []).append(str(ci["dish_name"]))
+        cid = int(ci["combo_id"])
+        items_by_combo.setdefault(cid, []).append(str(ci["dish_name"]))
+        recipe = recipes_by_item.get(int(ci["menu_item_id"] or 0), [])
+        ingredients_by_combo.setdefault(cid, []).extend(str(r["ingredient_name"]) for r in recipe)
 
     norm_kw = hybrid_rag.normalize_vi_text(keyword)
     kw_tokens = [w for w in norm_kw.split() if len(w) >= 2]
@@ -748,6 +800,7 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
     dishes_out = [d for _, d in matched_dishes[:limit]]
 
     matched_combos_scored: list[tuple[float, dict[str, Any]]] = []
+    combos_unverified: list[str] = []
     for row in combo_rows:
         cid = int(row["id"])
         price = float(row["price"] or 0)
@@ -758,8 +811,15 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
         if party_size > 0 and not (min_p <= party_size <= max_p + 2):
             continue
         dishes_in = items_by_combo.get(cid, [])
+        if dietary and not dishes_in:
+            # Chưa biết combo gồm món gì thì không thể khẳng định an toàn với khách có kiêng khem.
+            combos_unverified.append(str(row["code"]))
+            continue
         profile = kb_catalog.analyze_dietary_profile(
-            str(row["name"]), f"{row.get('description') or ''} {' '.join(dishes_in)}", "Combo", dishes_in
+            str(row["name"]),
+            f"{row.get('description') or ''} {' '.join(dishes_in)}",
+            "Combo",
+            dishes_in + ingredients_by_combo.get(cid, []),
         )
         if not _matches_diet(profile):
             continue
@@ -786,6 +846,7 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
                     "max_people": max_p,
                     "occasion": str(row.get("occasion") or ""),
                     "dishes": dishes_in,
+                    "contents_known": bool(dishes_in),
                     "allergens": profile["allergens"],
                     "image_path": row.get("image_path"),
                     "url": "/combos",
@@ -804,6 +865,17 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
         "dishes": dishes_out,
         "combos_count": len(matched_combos),
         "combos": matched_combos[:6],
+        "combos_unverified": combos_unverified,
+        **(
+            {
+                "combos_note": (
+                    "Các combo trong combos_unverified chưa có danh sách món nên không xác minh được dị ứng/kiêng khem. "
+                    "KHÔNG gợi ý các combo này; mời khách chọn món lẻ hoặc hỏi nhà hàng."
+                )
+            }
+            if combos_unverified
+            else {}
+        ),
     }
 
 
@@ -852,7 +924,7 @@ def tool_preview_booking_summary(args: dict[str, Any], *, user_context: dict[str
 # Tool 3: check_table_availability (READ_DB — Live table & reservation log)
 # ---------------------------------------------------------------------------
 
-def tool_check_table_availability(args: dict[str, Any]) -> dict[str, Any]:
+def tool_check_table_availability(args: dict[str, Any], user_id: int | None = None) -> dict[str, Any]:
     date_str = str(args.get("date") or args.get("reservation_date") or "").strip()[:10]
     start_str = str(args.get("start_time") or "").strip()
     end_str = str(args.get("end_time") or "").strip()
@@ -871,13 +943,16 @@ def tool_check_table_availability(args: dict[str, Any]) -> dict[str, Any]:
     start_t = _parse_hhmm(start_str)
     if start_t is None or start_t < dt.time(10, 0) or start_t > dt.time(21, 15):
         return {"ok": False, "error": "Giờ bắt đầu phải trong khung mở cửa 10:00 – 21:15."}
+    time_error = _booking_time_error(parsed_date, start_t)
+    if time_error:
+        return {"ok": False, "error": time_error}
 
     end_t = _compute_end_time(start_t, end_str or None, float(args.get("duration_hours") or 2.0))
     start_sql = start_t.strftime("%H:%M:%S")
     end_sql = end_t.strftime("%H:%M:%S")
 
     with db.get_conn(autocommit=True) as conn:
-        avail = _find_free_tables(conn, date_str, start_sql, end_sql, zone_name)
+        avail = _find_free_tables(conn, date_str, start_sql, end_sql, zone_name, user_id)
 
     pref_zone_id = avail["preferred_zone"]["id"] if avail["preferred_zone"] else None
     suggested: list[dict[str, Any]] = []
@@ -1045,6 +1120,8 @@ def tool_propose_booking_and_payment(
         customer_id = _ensure_customer_id(conn, user_id)
         # Enrich user_context from DB if caller didn't pass full profile
         eff_ctx = dict(user_context or {})
+        eff_ctx["id"] = user_id
+        _lock_active_tables(conn)
         if not eff_ctx.get("full_name") or not eff_ctx.get("phone"):
             u_row = conn.execute(
                 """
@@ -1327,11 +1404,10 @@ def _execute_create_booking_tx(
     party_size = int(payload["party_size"])
     requested_table_ids = [int(tid) for tid in (payload.get("table_ids") or [])]
 
-    # Row-level lock on candidate tables to prevent double-booking race conditions
-    if requested_table_ids:
-        conn.execute("SELECT id FROM tables WHERE id = ANY(%s) ORDER BY id FOR UPDATE", (requested_table_ids,))
-
-    avail = _find_free_tables(conn, date_str, start_sql, end_sql, str(payload.get("zone_name") or ""))
+    _lock_active_tables(conn)
+    avail = _find_free_tables(
+        conn, date_str, start_sql, end_sql, str(payload.get("zone_name") or ""), int(action["user_id"])
+    )
     free_id_set = {int(t["id"]) for t in avail["free_tables"]}
     if requested_table_ids and all(tid in free_id_set for tid in requested_table_ids):
         final_table_ids = requested_table_ids
@@ -1339,7 +1415,7 @@ def _execute_create_booking_tx(
     else:
         reallocated = _select_optimal_tables(avail["free_tables"], party_size, payload.get("zone_id"))
         if not reallocated:
-            raise RuntimeError("Bàn dự kiến vừa có khách khác đặt trước và khung giờ hiện đã hết bàn trống.")
+            raise NoTableAvailableError("Bàn dự kiến vừa có khách khác đặt trước và khung giờ hiện đã hết bàn trống.")
         final_table_ids = [int(t["id"]) for t in reallocated]
         final_table_nos = [str(t["table_no"]) for t in reallocated]
 
@@ -1606,7 +1682,55 @@ def confirm_action(action_id: int, user_id: int) -> dict[str, Any]:
 
         if action["action_type"] == "cancel_booking":
             return _execute_cancel_booking_tx(conn, dict(action), permission_scope="write_db_auto")
-        return _execute_create_booking_tx(conn, dict(action), permission_scope="write_db_auto", auto_confirm=False)
+        try:
+            return _execute_create_booking_tx(conn, dict(action), permission_scope="write_db_auto", auto_confirm=False)
+        except NoTableAvailableError as exc:
+            return {"ok": False, "error": str(exc)}
+
+
+def _escalate_paid_action(
+    conn: Any,
+    action: dict[str, Any],
+    *,
+    event_id: str,
+    amount: float,
+    code: str,
+    detail: str,
+) -> dict[str, Any]:
+    """Đã nhận tiền nhưng chưa ghi được bàn: ghi nhận số tiền và chuyển quản lý xếp lại bàn hoặc hoàn cọc."""
+    reasons = [r for r in (action.get("guardrail_reasons") or []) if r.get("code") != code]
+    reasons.append({"code": code, "label": "Đã nhận cọc, chưa xếp được bàn", "detail": detail})
+    conn.execute(
+        """
+        UPDATE ai_action_requests
+        SET status = 'awaiting_admin_approval',
+            requires_admin_approval = 1,
+            guardrail_reasons = %s::jsonb,
+            paid_amount = %s,
+            paid_at = NOW(),
+            sepay_event_id = %s,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = %s
+        """,
+        (json.dumps(reasons, ensure_ascii=False), amount, event_id, int(action["id"])),
+    )
+    _append_system_chat_update(
+        conn,
+        action.get("conversation_id"),
+        (
+            f"Đã nhận tiền cọc **{int(round(amount)):,} VND** (mã {action['payment_reference']}), nhưng khung giờ này "
+            "chưa xếp được bàn. **Quản lý nhà hàng** sẽ xếp lại bàn hoặc hoàn cọc cho bạn — trạng thái cập nhật ngay tại đây."
+        ),
+        {"event": code, "action_id": int(action["id"]), "paid_amount": int(round(amount))},
+    )
+    return {
+        "ok": True,
+        "matched": True,
+        "action_id": int(action["id"]),
+        "status": "awaiting_admin_approval",
+        "requires_admin_approval": True,
+        "needs_attention": code,
+    }
 
 
 def handle_sepay_paid_event(
@@ -1643,17 +1767,36 @@ def handle_sepay_paid_event(
 
         required_amount = float(action.get("deposit_amount") or 0)
         if float(amount or 0) + 0.001 < required_amount:
-            log_tool_execution(
-                tool_name="sepay_webhook_received",
-                permission_scope="write_db_webhook",
-                arguments={"payment_reference": ref, "event_id": event_id, "amount": amount},
-                result_summary={"amount_ok": False, "required": required_amount},
-                status="blocked",
-                conversation_id=action.get("conversation_id"),
-                user_id=int(action["user_id"]),
-                action_request_id=int(action["id"]),
+            # Ghi nhật ký trên chính kết nối này: dòng yêu cầu đang bị khoá FOR UPDATE nên kết nối khác
+            # sẽ chờ mãi ở khoá ngoại action_request_id.
+            conn.execute(
+                """
+                INSERT INTO ai_tool_logs (
+                    conversation_id, user_id, action_request_id, tool_name,
+                    permission_scope, arguments, result_summary, status, latency_ms
+                )
+                VALUES (%s, %s, %s, 'sepay_webhook_received', 'write_db_webhook', %s::jsonb, %s::jsonb, 'blocked', 0)
+                """,
+                (
+                    action.get("conversation_id"),
+                    int(action["user_id"]),
+                    int(action["id"]),
+                    json.dumps({"payment_reference": ref, "event_id": event_id, "amount": amount}, ensure_ascii=False),
+                    json.dumps({"amount_ok": False, "required": required_amount}, ensure_ascii=False),
+                ),
             )
             return {"ok": True, "matched": True, "amount_ok": False, "required": required_amount}
+
+        # Yêu cầu đã từ chối/lỗi/hết hiệu lực mà tiền vẫn về: không tự ghi bàn, để quản lý xếp lại hoặc hoàn cọc.
+        if action["status"] in ("rejected", "failed", "expired"):
+            return _escalate_paid_action(
+                conn,
+                dict(action),
+                event_id=event_id,
+                amount=float(amount),
+                code="paid_after_closed",
+                detail=f"Khách chuyển cọc sau khi yêu cầu đã đóng (trạng thái {action['status']}).",
+            )
 
         # HITL Guardrail Enforcement: even after receiving deposit, high-risk bookings MUST wait for Admin approval!
         if int(action.get("requires_admin_approval") or 0) == 1:
@@ -1716,12 +1859,10 @@ def handle_sepay_paid_event(
                     auto_confirm=True,
                 )
             return {"ok": True, "matched": True, **exec_res}
-        except Exception as exc:
-            conn.execute(
-                "UPDATE ai_action_requests SET status = 'failed', review_note = %s WHERE id = %s",
-                (str(exc)[:300], int(action["id"])),
+        except NoTableAvailableError as exc:
+            return _escalate_paid_action(
+                conn, dict(action), event_id=event_id, amount=float(amount), code="paid_no_table", detail=str(exc)
             )
-            return {"ok": False, "matched": True, "error": str(exc)}
 
 
 def admin_decide_action(
@@ -1800,15 +1941,18 @@ def admin_decide_action(
 
         if review_note.strip():
             conn.execute("UPDATE ai_action_requests SET review_note = %s WHERE id = %s", (review_note.strip(), action_id))
-        return _execute_create_booking_tx(
-            conn,
-            dict(action),
-            permission_scope="write_db_hitl",
-            paid_amount=float(action.get("paid_amount") or 0),
-            sepay_event_id=action.get("sepay_event_id"),
-            actor_user_id=admin_user_id,
-            auto_confirm=True,
-        )
+        try:
+            return _execute_create_booking_tx(
+                conn,
+                dict(action),
+                permission_scope="write_db_hitl",
+                paid_amount=float(action.get("paid_amount") or 0),
+                sepay_event_id=action.get("sepay_event_id"),
+                actor_user_id=admin_user_id,
+                auto_confirm=True,
+            )
+        except NoTableAvailableError as exc:
+            return {"ok": False, "error": f"{exc} Hãy từ chối để hoàn cọc, hoặc giải phóng bàn rồi duyệt lại."}
 
 
 def get_action_status(action_id: int, user_id: int | None = None, allow_admin: bool = False) -> dict[str, Any] | None:

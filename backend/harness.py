@@ -425,7 +425,7 @@ def _execute_tool_call(
         elif tool_name == "query_menu_and_combos":
             res = harness_tools.tool_query_menu_and_combos(args, user_message=latest_user_msg)
         elif tool_name == "check_table_availability":
-            res = harness_tools.tool_check_table_availability(args)
+            res = harness_tools.tool_check_table_availability(args, user_id)
         elif tool_name == "calculate_deposit_quote":
             # Hydrate any contact phone mentioned earlier in the conversation for preview consistency
             c_info = guardrails.resolve_booking_contact(

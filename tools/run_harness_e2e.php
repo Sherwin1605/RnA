@@ -283,8 +283,8 @@ $idorCheck = req('GET', '/api/bookings/' . $anyBookingId, null, $kitchen['jar'])
 $idorFixed = $idorCheck['code'] === 404;
 
 // Check deterministic API deposit formula (party_size=6 -> 240,000, not random)
-$detDate = '2028-07-04';
-db()->exec("DELETE FROM reservations WHERE reservation_date = '{$detDate}'");
+$detDate = (new DateTime('+160 days'))->format('Y-m-d');
+db()->exec("DELETE FROM reservations WHERE special_requests LIKE 'H-06%'");
 $detBook = req('POST', '/api/bookings', [
     'reservation_date' => $detDate,
     'start_time' => '11:00',

@@ -24,7 +24,7 @@
                         <td><?= e((string) ($row['position'] ?? '')) ?></td>
                         <td><?= (int) ($row['shift_count'] ?? 0) ?></td>
                         <td><?= status_badge((string) ($row['status'] ?? 'active') === 'active' ? 'active' : 'inactive') ?></td>
-                        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="<?= url('/admin/staff/' . (int) ($row['id'] ?? 0) . '/edit') ?>">Sửa</a></td>
+                        <td class="text-end"><?php if (isset($editableRoles[(int) ($row['role_id'] ?? 0)])): ?><a class="btn btn-sm btn-outline-secondary" href="<?= url('/admin/staff/' . (int) ($row['id'] ?? 0) . '/edit') ?>">Sửa</a><?php endif; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
