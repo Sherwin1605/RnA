@@ -300,7 +300,11 @@ def parse_constraints(text: str) -> dict[str, Any]:
     diet = []
     if re.search(r"\b(chay|thuan chay|vegan|vegetarian|khong (an )?thit)\b", plain):
         diet.append("vegetarian")
-    if re.search(r"khong (an |co |dung )?(hai san|seafood|tom|cua|muc)|di ung (hai san|tom|cua)", plain):
+    if re.search(
+        r"khong (an |co |dung )?(duoc )?(hai san|seafood|tom|cua|muc)"
+        r"|(?<!khong )(?<!khong bi )(?<!khong co )di ung (voi |do |cac loai |mon )*(hai san|seafood|tom|cua|ghe|muc|ngheu)",
+        plain,
+    ):
         diet.append("no_seafood")
     if re.search(r"khong (an )?cay|it cay|so cay|tre (nho|em|con)|em be", plain):
         diet.append("not_spicy")

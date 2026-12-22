@@ -613,6 +613,25 @@ def tool_search_knowledge_base(args: dict[str, Any]) -> dict[str, Any]:
 # Tool 2: query_menu_and_combos (Contextual Hybrid RAG + Live DB Stock/Dietary)
 # ---------------------------------------------------------------------------
 
+def _combos_note(matched: list[Any], excluded: list[Any], unverified: list[Any]) -> str:
+    """Hướng dẫn mô hình đọc kết quả combo khi khách có dị ứng hoặc kiêng khem."""
+    notes = []
+    if excluded:
+        notes.append(
+            "Các combo trong combos_excluded KHÔNG hợp dị ứng/kiêng khem của khách: tuyệt đối không gợi ý, "
+            "chỉ nhắc tới khi khách hỏi đích danh và phải nói rõ lý do không hợp."
+        )
+    if unverified:
+        notes.append(
+            "Các combo trong combos_unverified chưa có danh sách món nên không xác minh được: không gợi ý, mời khách hỏi nhà hàng."
+        )
+    if not matched and (excluded or unverified):
+        notes.append(
+            "Không có combo nào đáp ứng đủ yêu cầu: nói thẳng điều này và gợi ý món lẻ trong dishes, không cần tìm combo thêm lần nữa."
+        )
+    return " ".join(notes)
+
+
 def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") -> dict[str, Any]:
     keyword = str(args.get("keyword") or "").strip()
     semantic_input = str(args.get("query") or "").strip()
@@ -801,6 +820,7 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
 
     matched_combos_scored: list[tuple[float, dict[str, Any]]] = []
     combos_unverified: list[str] = []
+    combos_excluded: list[dict[str, Any]] = []
     for row in combo_rows:
         cid = int(row["id"])
         price = float(row["price"] or 0)
@@ -822,6 +842,15 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
             dishes_in + ingredients_by_combo.get(cid, []),
         )
         if not _matches_diet(profile):
+            combos_excluded.append(
+                {
+                    "code": str(row["code"]),
+                    "name": str(row["name"]),
+                    "price": int(round(price)),
+                    "dishes": dishes_in,
+                    "allergens": profile["allergens"],
+                }
+            )
             continue
         rag_c_score = rag_combo_scores.get(cid, 0.0)
         hay = hybrid_rag.normalize_vi_text(
@@ -866,16 +895,8 @@ def tool_query_menu_and_combos(args: dict[str, Any], *, user_message: str = "") 
         "combos_count": len(matched_combos),
         "combos": matched_combos[:6],
         "combos_unverified": combos_unverified,
-        **(
-            {
-                "combos_note": (
-                    "Các combo trong combos_unverified chưa có danh sách món nên không xác minh được dị ứng/kiêng khem. "
-                    "KHÔNG gợi ý các combo này; mời khách chọn món lẻ hoặc hỏi nhà hàng."
-                )
-            }
-            if combos_unverified
-            else {}
-        ),
+        "combos_excluded": combos_excluded,
+        "combos_note": _combos_note(matched_combos, combos_excluded, combos_unverified),
     }
 
 

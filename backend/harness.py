@@ -256,6 +256,8 @@ def _build_system_prompt(user_context: dict[str, Any] | None, has_injection: boo
         "2. **Ngôn ngữ khách hàng sạch sẽ**: TUYỆT ĐỐI KHÔNG dùng thuật ngữ nội bộ (RAG, pgvector, BM25, Harness, HITL, Human-in-the-Loop, Guardrail, tool, API, database, CSDL, webhook, mã AIACT..., tên model AI, tên công cụ hay tên trường dữ liệu) và KHÔNG dùng dấu nháy ngược. Chỉ dùng **in đậm** khi cần nhấn mạnh, gạch đầu dòng '-' khi liệt kê.\n"
         "3. Khi khách hỏi **chính sách cọc, hủy bàn, giờ mở cửa, khu vực, thanh toán VietQR, dị ứng**: BẮT BUỘC gọi search_knowledge_base.\n"
         "4. Khi khách hỏi **gợi ý món, combo, ngân sách, ăn chay, dị ứng, không cay**: BẮT BUỘC gọi query_menu_and_combos.\n"
+        "   - Khi khách có dị ứng hoặc kiêng khem: CHỈ gợi ý món/combo nằm trong dishes và combos của kết quả query_menu_and_combos. "
+        "TUYỆT ĐỐI KHÔNG gợi ý combo trong combos_excluded, combos_unverified hay combo chỉ thấy ở search_knowledge_base.\n"
         "5. **Quy trình đặt bàn kín kẽ (3 chặng bắt buộc)**:\n"
         "   - **Chặng 1 — Gom đủ thông tin**: Cần đủ **Ngày**, **Giờ đến cụ thể**, **Số khách**, **Khu vực/Bàn** (nếu khách chỉ định bàn, VD: T03, thì truyền đúng table_no = 'T03', tuyệt đối không bỏ sót) và **Họ tên + SĐT liên hệ hợp lệ**. Nếu thiếu ngày, giờ hoặc số khách thì hỏi khách bổ sung trước khi báo giá.\n"
         "   - **Chặng 2 — Báo giá & Tóm tắt xác nhận (TRONG CÙNG 1 LƯỢT)**: Ngay khi khách đã nêu đủ Ngày + Giờ + Số khách (dù đã hỏi hay chưa hỏi tiền cọc, và kể cả khi còn thiếu SĐT), BẮT BUỘC gọi calculate_deposit_quote ngay trong lượt đó (có thể gọi song song check_table_availability nếu cần liệt kê các bàn khác) để giao diện TỰ HIỂN THỊ **Thẻ Tóm tắt đặt bàn dự kiến** (đủ Người đặt, SĐT, Ngày giờ, Bàn, Tiền cọc chi tiết và nút xác nhận) ngay lập tức — không để khách phải xác nhận 2 lần.\n"
@@ -423,7 +425,9 @@ def _execute_tool_call(
         if tool_name == "search_knowledge_base":
             res = harness_tools.tool_search_knowledge_base(args)
         elif tool_name == "query_menu_and_combos":
-            res = harness_tools.tool_query_menu_and_combos(args, user_message=latest_user_msg)
+            res = harness_tools.tool_query_menu_and_combos(
+                _with_guest_allergy(args, user_turns), user_message=latest_user_msg
+            )
         elif tool_name == "check_table_availability":
             res = harness_tools.tool_check_table_availability(args, user_id)
         elif tool_name == "calculate_deposit_quote":
@@ -656,6 +660,30 @@ _OPENAI_TOOLS: list[dict[str, Any]] = [
 ]
 
 
+# DeepSeek đôi khi viết lời gọi công cụ thành chữ (<｜｜DSML｜｜ ...>) thay vì trả về tool_calls.
+_LEAKED_TOOL_MARKUP_RE = re.compile(r"</?\s*[｜|]")
+
+
+def _strip_leaked_tool_markup(text: str) -> tuple[str, bool]:
+    """Bỏ phần mã gọi công cụ lọt vào câu trả lời. Trả về (phần chữ còn lại, có bị lọt không)."""
+    match = _LEAKED_TOOL_MARKUP_RE.search(text)
+    return (text[: match.start()].strip(), True) if match else (text, False)
+
+
+def _guest_has_seafood_allergy(user_turns: list[str] | None) -> bool:
+    return any("no_seafood" in ai_service.parse_constraints(turn)["dietary"] for turn in user_turns or [])
+
+
+def _with_guest_allergy(args: dict[str, Any], user_turns: list[str] | None) -> dict[str, Any]:
+    """Khách từng nói dị ứng hải sản thì luôn lọc hải sản, kể cả khi mô hình quên truyền dietary."""
+    if not _guest_has_seafood_allergy(user_turns):
+        return args
+    dietary = args.get("dietary") or []
+    if isinstance(dietary, str):
+        dietary = [d.strip() for d in dietary.split(",") if d.strip()]
+    return {**args, "dietary": list(dict.fromkeys([*dietary, "no_seafood"]))}
+
+
 def _call_deepseek_step(
     messages: list[dict[str, Any]],
     key: str,
@@ -704,10 +732,21 @@ def _call_gemini_step(
         raise
 
 
-def _fallback_rag_answer(query: str, user_id: int | None) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+def _is_unsafe_for_seafood_allergy(hit: dict[str, Any]) -> bool:
+    meta = hit.get("metadata") or {}
+    if hit.get("doc_type") == "combo" and not meta.get("dishes"):
+        return True
+    return hit.get("doc_type") in ("menu_item", "combo") and bool(meta.get("has_seafood"))
+
+
+def _fallback_rag_answer(
+    query: str, user_id: int | None, *, seafood_allergy: bool = False
+) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
     """Graceful offline/429 fallback powered by live PostgreSQL Contextual Hybrid RAG."""
     t0 = time.perf_counter()
-    res = hybrid_rag.hybrid_search(query, top_k=4, expand_siblings=False)
+    res = hybrid_rag.hybrid_search(query, top_k=12 if seafood_allergy else 4, expand_siblings=False)
+    if seafood_allergy:
+        res["results"] = [h for h in res["results"] if not _is_unsafe_for_seafood_allergy(h)]
     trace = [
         {
             "tool": "search_knowledge_base",
@@ -828,7 +867,10 @@ def run_agent_turn(
     ds_key = ai_service.deepseek_api_key()
     gemini_key = ai_service.api_key()
     if not ds_key and not gemini_key:
-        ans, traces, cards = _fallback_rag_answer(clean_msg, user_id)
+        prior = [str(t.get("content") or "") for t in history or [] if t.get("role") != "assistant"]
+        ans, traces, cards = _fallback_rag_answer(
+            clean_msg, user_id, seafood_allergy=_guest_has_seafood_allergy([*prior, clean_msg])
+        )
         return {
             "success": True,
             "answer": ans,
@@ -902,12 +944,16 @@ def run_agent_turn(
     # 1. Primary path: DeepSeek native OpenAI-compatible Tool Calling (when DEEPSEEK_API_KEY is set)
     if ds_key:
         ds_model = ai_service.deepseek_model_name()
-        for step in range(max_steps):
+        force_text = False
+        leak_retried = False
+        for step in range(max_steps + 1):  # thêm một lượt dự phòng để hỏi lại khi lọt mã gọi công cụ
+            if step == max_steps and not leak_retried:
+                break
             remaining = deadline - time.perf_counter()
             if remaining < 3.0:
                 errors.append("deepseek_time_budget_exceeded")
                 break
-            allow_tools = step < (max_steps - 1)
+            allow_tools = step < (max_steps - 1) and not force_text
             try:
                 ds_resp = _call_deepseek_step(
                     ds_messages,
@@ -933,7 +979,18 @@ def run_agent_turn(
 
             msg_obj = choices[0].get("message") or {}
             tool_calls = msg_obj.get("tool_calls") or []
-            content_text = str(msg_obj.get("content") or "").strip()
+            content_text, leaked = _strip_leaked_tool_markup(str(msg_obj.get("content") or "").strip())
+
+            if not tool_calls and leaked and not content_text and not leak_retried:
+                leak_retried = True
+                force_text = True
+                ds_messages.append(
+                    {
+                        "role": "user",
+                        "content": "(Nhắc hệ thống) Không gọi thêm công cụ. Hãy trả lời khách ngay bằng lời, dựa trên dữ liệu đã có.",
+                    }
+                )
+                continue
 
             if not tool_calls:
                 if content_text:
@@ -1099,7 +1156,9 @@ def run_agent_turn(
             "latency_ms": int((time.perf_counter() - started) * 1000),
         }
 
-    ans, fb_traces, fb_cards = _fallback_rag_answer(clean_msg, user_id)
+    ans, fb_traces, fb_cards = _fallback_rag_answer(
+        clean_msg, user_id, seafood_allergy=_guest_has_seafood_allergy(user_turns)
+    )
     return {
         "success": True,
         "answer": ans,
