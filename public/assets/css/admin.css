@@ -15,7 +15,7 @@
 .admin-brand small { display: block; font-size: var(--fs-xs); color: rgba(245, 238, 226, .7); letter-spacing: .04em; }
 .admin-nav { display: grid; gap: var(--sp-4); }
 .admin-nav__group { display: grid; gap: 2px; }
-.admin-nav__label { padding: 0 var(--sp-3) var(--sp-1); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--saffron); }
+.admin-nav__label { padding: 0 var(--sp-3) var(--sp-1); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--saffron); }
 .admin-sidebar .admin-nav__link {
     display: flex; align-items: center; gap: var(--sp-3); padding: 9px var(--sp-3); border-radius: var(--r-sm);
     color: rgba(245, 238, 226, .86); text-decoration: none; font-size: var(--fs-sm); font-weight: 500;
@@ -122,7 +122,7 @@
     border-radius: 999px;
     background: var(--saffron);
     color: #1f1711;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
 }
 .hitl-kpis {
@@ -140,7 +140,7 @@
     flex-direction: column;
     gap: 4px;
 }
-.hitl-kpi span { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.hitl-kpi span { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
 .hitl-kpi strong { font-size: 1.5rem; font-family: var(--font-display); color: var(--forest); }
 .hitl-kpi small { font-size: 0.76rem; color: var(--muted); }
 .hitl-kpi--warn { border-left: 4px solid var(--saffron); }
@@ -160,7 +160,7 @@
 }
 .hitl-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .hitl-code { font-family: monospace; font-weight: 700; font-size: 0.85rem; color: var(--forest); margin-right: 8px; }
-.hitl-tier { font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; background: var(--paper-deep); color: var(--ink-soft); }
+.hitl-tier { font-size: 0.75rem; padding: 2px 7px; border-radius: 6px; background: var(--paper-deep); color: var(--ink-soft); }
 .hitl-badge { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
 .hitl-badge--warn { background: var(--warn-soft); color: var(--warn); }
 .hitl-badge--info { background: var(--info-soft); color: var(--info); }

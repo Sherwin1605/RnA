@@ -5,7 +5,8 @@ $comboValue = (string) old('combo_code', $prefill['combo_code']);
 $typeValue = (string) old('reservation_type', $prefill['reservation_type'] !== '' ? $prefill['reservation_type'] : 'table');
 $partyValue = (string) old('party_size', $prefill['party_size'] > 0 ? (string) $prefill['party_size'] : '2');
 $noteValue = (string) old('special_requests', $prefill['special_requests']);
-$selectedTables = []; // old() chỉ lưu chuỗi nên không khôi phục bàn đã chọn sau lỗi.
+$selectedTables = $selectedTables ?? []; // old() chỉ lưu chuỗi nên bàn đã chọn được truyền riêng.
+$isGuest = $isGuest ?? false;
 $zonesById = [];
 foreach ($zones as $zone) {
     $zonesById[(int) $zone['id']] = (string) $zone['name'];
@@ -114,8 +115,9 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
                 </div>
                 <div class="actions-ra">
                     <button class="btn-ra btn-ra--accent" type="submit"><i data-lucide="calendar-check" aria-hidden="true"></i> Gửi yêu cầu đặt bàn</button>
-                    <a class="btn-ra btn-ra--ghost" href="<?= url('/bookings') ?>">Xem đặt bàn của tôi</a>
+                    <?php if (!$isGuest): ?><a class="btn-ra btn-ra--ghost" href="<?= url('/bookings') ?>">Xem đặt bàn của tôi</a><?php endif; ?>
                 </div>
+                <?php if ($isGuest): ?><p class="hint">Bước tiếp theo là đăng nhập hoặc tạo tài khoản. Thông tin đã điền được giữ nguyên.</p><?php endif; ?>
             </fieldset>
         </form>
 

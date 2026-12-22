@@ -18,7 +18,7 @@
 .ra-brand__mark { width: 40px; height: 40px; }
 .ra-brand__type { display: grid; line-height: 1; }
 .ra-brand__name { font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; letter-spacing: -0.01em; }
-.ra-brand__tag { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+.ra-brand__tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 .ra-brand--light { color: var(--cream) !important; }
 .ra-brand--light .ra-brand__tag { color: rgba(251, 246, 236, 0.75); }
 
@@ -151,8 +151,6 @@
 .home-hero__inner { max-width: var(--container); }
 .home-hero__title { color: var(--white) !important; font-size: clamp(3rem, 1.6rem + 5.6vw, 6.4rem); line-height: 1.02; margin: var(--sp-3) 0 var(--sp-5); max-width: 13ch; }
 .home-hero__title em { font-style: italic; font-weight: 500; color: var(--saffron); }
-.home-hero__lead { font-size: var(--fs-lg); max-width: 52ch; color: rgba(251, 246, 236, 0.9); margin-bottom: var(--sp-6); }
-@keyframes cue { 50% { transform: translateY(5px); } }
 
 .home-pager { position: fixed; right: var(--sp-5); top: 50%; transform: translateY(-50%); z-index: 1020; display: grid; gap: var(--sp-2); }
 .home-pager a { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); text-decoration: none; color: var(--ink) !important; font-size: var(--fs-xs); font-weight: 600; }
@@ -527,7 +525,7 @@
 .ai-fab__icon svg { width: 20px; height: 20px; }
 .ai-fab__text { display: flex; flex-direction: column; text-align: left; line-height: 1.2; }
 .ai-fab__text strong { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; }
-.ai-fab__text small { font-size: 0.74rem; color: rgba(255, 253, 248, 0.82); }
+.ai-fab__text small { font-size: 0.75rem; color: rgba(255, 253, 248, 0.82); }
 
 @keyframes aiPulseRing {
     0% { transform: scale(1); opacity: 0.75; }
@@ -584,7 +582,7 @@ html.ai-drawer-open, html.ai-drawer-open body { overflow: hidden; }
 }
 .ai-drawer__avatar svg { width: 18px; height: 18px; }
 .ai-drawer__brand h2 { font-size: 1rem; margin: 0; font-family: var(--font-body); font-weight: 700; color: var(--white); }
-.ai-drawer__sub { margin: 2px 0 0; font-size: 0.72rem; color: rgba(255, 253, 248, 0.82); display: flex; align-items: center; gap: 6px; }
+.ai-drawer__sub { margin: 2px 0 0; font-size: 0.75rem; color: rgba(255, 253, 248, 0.82); display: flex; align-items: center; gap: 6px; }
 .ai-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: #5ce1a3; display: inline-block; }
 .ai-drawer__head-actions { display: flex; align-items: center; gap: 4px; }
 .ai-drawer__icon-btn {
@@ -679,7 +677,7 @@ html.ai-drawer-open, html.ai-drawer-open body { overflow: hidden; }
     display: inline-flex; align-items: center; gap: 5px;
     padding: 4px 10px; border-radius: var(--r-pill);
     background: var(--forest-soft); color: var(--forest-deep);
-    font-size: 0.74rem; font-weight: 600;
+    font-size: 0.75rem; font-weight: 600;
 }
 .ai-cap-badges svg { width: 13px; height: 13px; }
 
@@ -715,11 +713,11 @@ html.ai-drawer-open, html.ai-drawer-open body { overflow: hidden; }
 .ai-trace-item__top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ai-trace-item__name { font-weight: 600; color: var(--ink); }
 .ai-trace-item__scope {
-    font-size: 0.66rem; padding: 1px 6px; border-radius: 4px;
+    font-size: 0.75rem; padding: 1px 6px; border-radius: 4px;
     background: var(--forest-soft); color: var(--forest-deep); font-weight: 700;
 }
-.ai-trace-item__ms { margin-left: auto; color: var(--muted); font-size: 0.7rem; }
-.ai-trace-item__sum { color: var(--ink-soft); margin-top: 2px; font-size: 0.74rem; }
+.ai-trace-item__ms { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
+.ai-trace-item__sum { color: var(--ink-soft); margin-top: 2px; font-size: 0.75rem; }
 
 /* Interactive Action / VietQR / HITL Cards inside Chat */
 .ai-card {
@@ -734,7 +732,7 @@ html.ai-drawer-open, html.ai-drawer-open body { overflow: hidden; }
 .ai-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .ai-card__subhead { display: block; margin-bottom: 8px; }
 .ai-badge {
-    padding: 3px 9px; border-radius: var(--r-pill); font-size: 0.72rem; font-weight: 700;
+    padding: 3px 9px; border-radius: var(--r-pill); font-size: 0.75rem; font-weight: 700;
 }
 .ai-badge--ok { background: var(--ok-soft); color: var(--ok); }
 .ai-badge--warn { background: var(--warn-soft); color: var(--warn); }
@@ -766,7 +764,7 @@ html.ai-drawer-open, html.ai-drawer-open body { overflow: hidden; }
 .ai-qr-box__ref { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ai-mini-btn {
     padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line-strong);
-    background: var(--white); color: var(--forest); font-size: 0.72rem; font-weight: 600; cursor: pointer;
+    background: var(--white); color: var(--forest); font-size: 0.75rem; font-weight: 600; cursor: pointer;
 }
 .ai-qr-box__poll { margin-top: 4px; color: var(--info); font-weight: 600; }
 .ai-sim-btn {

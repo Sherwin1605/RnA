@@ -25,7 +25,7 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · R&A' : 'R&A | Nhà h
     <link rel="stylesheet" href="<?= asset('css/site.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/theme-eva.css') ?>">
 </head>
-<body class="ra-body <?= e($bodyClass ?? '') ?>">
+<body class="ra-body<?= $isHome ? ' is-home' : '' ?> <?= e($bodyClass ?? '') ?>">
 <a class="skip-link" href="#content">Chuyển đến nội dung</a>
 
 <?php require __DIR__ . '/partials/header.php'; ?>
@@ -70,14 +70,12 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · R&A' : 'R&A | Nhà h
 
 <!-- Bootstrap và Lucide tự host để giao diện/icon chạy cả khi không có mạng. -->
 <script src="<?= asset('vendor/bootstrap/bootstrap.bundle.min.js') ?>"></script>
-<script src="<?= asset('js/lucide.min.js') ?>"></script>
+<script src="<?= asset('js/icons.js') ?>"></script>
 <script>if (window.lucide) lucide.createIcons();</script>
 <script src="<?= asset('js/header.js') ?>"></script>
 <script src="<?= asset('js/motion.js') ?>"></script>
 <?php if ($isHome): ?>
-<script src="<?= asset('vendor/jquery/jquery-3.5.1.min.js') ?>"></script>
-<script src="<?= asset('vendor/jquery/jquery.scrollify.min.js') ?>"></script>
-<script src="<?= asset('js/scrollify-home.js') ?>"></script>
+<script src="<?= asset('js/home-scroll.js') ?>"></script>
 <?php endif; ?>
 <?php if (!empty($loadCharts)): ?>
 <script src="<?= asset('vendor/chartjs/chart.umd.min.js') ?>"></script>

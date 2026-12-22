@@ -280,7 +280,7 @@ body.ra-body {
 .reveal { transition-delay: var(--reveal-delay, 0ms); }
 .motion-on .page-hero__media img, .motion-on .home-split__img-main, .motion-on .home-split__img-float { translate: 0 var(--parallax-y, 0); will-change: translate; }
 .motion-on .page-hero__media img { scale: 1.12; }
-.motion-on [data-section] .sec-item { opacity: 0; transform: translateY(36px); transition: opacity 800ms var(--ease), transform 900ms var(--ease); transition-delay: var(--sec-delay, 0ms); }
+.motion-on [data-section] .sec-item { opacity: 0; transform: translateY(22px); transition: opacity 500ms var(--ease), transform 600ms var(--ease); transition-delay: var(--sec-delay, 0ms); }
 .motion-on [data-section] .home-split__media.sec-item { transform: translateX(-48px); }
 .motion-on [data-section].is-active .sec-item { opacity: 1; transform: none; }
 /* chỉ đổi độ mờ: transform trên .ra-main sẽ làm các phần tử position: fixed bên trong (chỉ mục 01–05) lệch vị trí */

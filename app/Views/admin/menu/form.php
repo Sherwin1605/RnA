@@ -24,7 +24,7 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label" for="price">Giá (VND)</label>
+                <label class="form-label" for="price">Giá (₫)</label>
                 <input class="form-control" id="price" name="price" type="number" min="0" step="1000" value="<?= e(old('price', (string) ($item['price'] ?? ''))) ?>" required>
             </div>
             <div class="col-md-3">

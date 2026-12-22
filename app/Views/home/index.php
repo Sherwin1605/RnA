@@ -23,7 +23,7 @@ $num = static function (string $id) use ($sections): string {
     return '';
 };
 ?>
-<nav class="home-pager" aria-label="Các phần của trang chủ">
+<nav class="home-pager is-dark" aria-label="Các phần của trang chủ">
     <?php foreach ($sections as $i => [$id, $label]): ?>
         <a href="#<?= e($id) ?>" data-pager="<?= e($id) ?>" <?= $i === 0 ? 'aria-current="true"' : '' ?>>
             <span class="home-pager__num"><?= sprintf('%02d', $i + 1) ?></span>
@@ -32,7 +32,7 @@ $num = static function (string $id) use ($sections): string {
     <?php endforeach; ?>
 </nav>
 
-<section class="home-section home-hero" id="home" data-section>
+<section class="home-section home-hero" id="home" data-section data-tone="dark">
     <div class="home-hero__media">
         <picture>
             <source media="(max-width: 767px)" srcset="<?= asset('images/pages/hero-m.webp') ?>">
@@ -40,8 +40,7 @@ $num = static function (string $id) use ($sections): string {
         </picture>
     </div>
     <div class="container-ra home-hero__inner">
-        <h1 class="home-hero__title">Bữa cơm Việt,<br><em>trọn vị sum vầy.</em></h1>
-        <p class="home-hero__lead"><?= (int) $stats['items'] ?> món và <?= (int) $stats['combos'] ?> combo, từ tô phở một người đến bàn tiệc 12 khách.</p>
+        <h1 class="home-hero__title">Bữa cơm Việt<br><em>trọn vị sum vầy</em></h1>
         <a class="btn-ra btn-ra--on-image home-hero__book" href="<?= url('/bookings/create') ?>">Đặt bàn</a>
         <form class="hero-ai-bar" data-hero-ai-form>
             <span class="hero-ai-bar__icon" aria-hidden="true"><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"></span>

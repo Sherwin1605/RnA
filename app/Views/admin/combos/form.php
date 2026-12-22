@@ -39,7 +39,7 @@ $activeValue = old('is_active', $isEdit ? (string) $combo['is_active'] : '1');
                 </select>
             </div>
             <div class="field">
-                <label for="price">Giá combo (VND)</label>
+                <label for="price">Giá combo (₫)</label>
                 <input id="price" name="price" type="number" min="1000" step="1000" required value="<?= e(($p = $val('price')) !== '' ? (string) (int) round((float) $p) : '') ?>"<?= invalid_attr('price') ?>>
                 <?= field_error('price') ?>
             </div>

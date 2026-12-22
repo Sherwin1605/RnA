@@ -11,6 +11,7 @@
 !/tools/screenshots.js
 !/tools/axe.js
 !/tools/ai_eval/
+!/tools/icons/
 __pycache__/
 *.pyc
 *.log

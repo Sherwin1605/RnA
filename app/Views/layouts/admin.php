@@ -133,7 +133,7 @@ $loadCharts = in_array($adminActive, ['dashboard', 'reports'], true);
 </div>
 
 <script src="<?= asset('vendor/bootstrap/bootstrap.bundle.min.js') ?>"></script>
-<script src="<?= asset('js/lucide.min.js') ?>"></script>
+<script src="<?= asset('js/icons.js') ?>"></script>
 <?php if ($loadCharts): ?>
     <script src="<?= asset('vendor/chartjs/chart.umd.min.js') ?>"></script>
 <?php endif; ?>

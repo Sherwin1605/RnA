@@ -49,15 +49,16 @@ final class AuthController extends Controller
             Response::redirect('/login' . ($data['next'] ?? '' ? '?next=' . rawurlencode((string) $data['next']) : ''));
         }
 
+        $back = '/login' . (!empty($data['next']) && is_string($data['next']) ? '?next=' . rawurlencode($data['next']) : '');
         try {
             $ok = Auth::attempt((string) $data['email'], (string) $data['password']);
         } catch (TooManyAttempts $e) {
             Flash::set('error', $e->getMessage());
-            Response::redirect('/login');
+            Response::redirect($back);
         }
         if (!$ok) {
             Flash::set('error', 'Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị tạm khóa.');
-            Response::redirect('/login');
+            Response::redirect($back);
         }
 
         Response::redirect(self::afterLogin((string) ($data['next'] ?? '/')));
@@ -123,7 +124,7 @@ final class AuthController extends Controller
 
         if ($isNew) {
             Flash::set('success', 'Đăng ký bằng Google thành công. Chào mừng bạn!');
-            Response::redirect('/profile');
+            Response::redirect(self::afterRegister());
         }
         Response::redirect(self::afterLogin($profile['next']));
     }
@@ -203,7 +204,7 @@ final class AuthController extends Controller
                 try {
                     if (Auth::attempt($email, (string) $data['password'])) {
                         Flash::set('success', 'Tài khoản của bạn đã sẵn sàng. Chào mừng bạn!');
-                        Response::redirect('/profile');
+                        Response::redirect(self::afterRegister());
                     }
                     $message = 'Email này đã có tài khoản. Bạn hãy đăng nhập, hoặc bấm “Quên mật khẩu” ở trang đăng nhập.';
                 } catch (TooManyAttempts $e) {
@@ -217,7 +218,13 @@ final class AuthController extends Controller
 
         Auth::login(['id' => $userId]);
         Flash::set('success', 'Đăng ký thành công. Chào mừng bạn!');
-        Response::redirect('/profile');
+        Response::redirect(self::afterRegister());
+    }
+
+    /** Khách đang đặt bàn dở thì quay lại form đã điền. */
+    private static function afterRegister(): string
+    {
+        return isset($_SESSION[BookingController::DRAFT]) ? '/bookings/create' : '/profile';
     }
 
     /** GET /forgot-password */

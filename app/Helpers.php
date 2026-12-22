@@ -99,7 +99,7 @@ if (!function_exists('format_portion')) {
 if (!function_exists('format_money')) {
     function format_money(mixed $amount): string
     {
-        return number_format((float) $amount, 0, ',', '.') . ' VND';
+        return number_format((float) $amount, 0, ',', '.') . ' ₫';
     }
 }
 

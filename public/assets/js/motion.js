@@ -45,11 +45,11 @@
         root.classList.add('has-sections');
         var so = new IntersectionObserver(function (entries) {
             entries.forEach(function (en) { if (en.isIntersecting) en.target.classList.add('is-active'); });
-        }, { threshold: 0.35 });
+        }, { threshold: 0.12 });
         Array.prototype.forEach.call(sections, function (s) {
-            Array.prototype.forEach.call(s.querySelectorAll('.kicker, h1, h2, .section-lead, .home-hero__lead, .actions-ra, .home-facts li, .link-arrow, .home-head > .btn-ra, .dish-card, .home-combo, .home-split__media, .home-ai__demo, .home-cta__inner > *'), function (el, i) {
+            Array.prototype.forEach.call(s.querySelectorAll('.kicker, h1, h2, .section-lead, .actions-ra, .home-facts li, .link-arrow, .home-head > .btn-ra, .dish-card, .home-combo, .home-split__media, .home-ai__demo, .home-cta__inner > *'), function (el, i) {
                 el.classList.add('sec-item');
-                el.style.setProperty('--sec-delay', Math.min(i, 9) * 90 + 'ms');
+                el.style.setProperty('--sec-delay', Math.min(i, 6) * 45 + 'ms');
             });
             so.observe(s);
         });

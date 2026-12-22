@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\CSRF;
 use App\Core\Database;
@@ -17,6 +18,8 @@ use App\Services\PaymentService;
 
 final class BookingController extends Controller
 {
+    public const DRAFT = '_booking_draft';
+
     public function request(): Request
     {
         return new Request();
@@ -50,9 +53,16 @@ final class BookingController extends Controller
         $this->view('booking/my', ['reservations' => $reservations]);
     }
 
+    /** Khách xem được bàn trống và tiền cọc trước; chỉ khi gửi yêu cầu mới cần đăng nhập. */
     public function create(): void
     {
-        $this->requireUser();
+        $chosenTables = [];
+        if (Auth::check() && isset($_SESSION[self::DRAFT])) {
+            // Khách điền form rồi mới đăng nhập: trả lại đúng những gì đã điền.
+            Flash::keepOld($_SESSION[self::DRAFT]);
+            $chosenTables = array_map('intval', (array) ($_SESSION[self::DRAFT]['table_ids'] ?? []));
+            unset($_SESSION[self::DRAFT]);
+        }
 
         $zones = Database::fetchAll('SELECT * FROM zones WHERE is_active = 1 ORDER BY name');
         $tables = Database::fetchAll(
@@ -73,13 +83,14 @@ final class BookingController extends Controller
             'tables' => $tables,
             'combos' => Database::fetchAll('SELECT code, name, price, min_people, max_people FROM combos WHERE is_active = 1 ORDER BY sort_order, id'),
             'prefill' => $prefill,
+            'selectedTables' => $chosenTables,
+            'isGuest' => !Auth::check(),
         ]);
     }
 
     /** JSON: trạng thái trống/bận của từng bàn trong khung giờ, dùng cho form đặt bàn. */
     public function availability(): void
     {
-        $user = $this->requireUser(true);
         $request = $this->request();
         $str = static fn (mixed $v): string => is_string($v) ? $v : '';
         $date = $str($request->input('date', ''));
@@ -88,7 +99,7 @@ final class BookingController extends Controller
         if (BookingService::parseDate($date) === null || $start === null || $end === null || $end <= $start) {
             Response::json(['success' => false, 'error' => 'Ngày hoặc giờ không hợp lệ.'], 422);
         }
-        $busyIds = BookingService::busyTableIds($date, $start . ':00', $end . ':00', (int) $user['id']);
+        $busyIds = BookingService::busyTableIds($date, $start . ':00', $end . ':00', (int) (Auth::user()['id'] ?? 0));
         $tables = [];
         foreach (Database::fetchAll('SELECT id, table_no, capacity, zone_id FROM tables WHERE is_active = 1') as $t) {
             $tables[] = ['id' => (int) $t['id'], 'table_no' => $t['table_no'], 'capacity' => (int) $t['capacity'], 'zone_id' => (int) ($t['zone_id'] ?? 0), 'free' => !in_array((int) $t['id'], $busyIds, true)];
@@ -99,13 +110,12 @@ final class BookingController extends Controller
     /** JSON: tiền cọc của đơn đang điền, tính bằng đúng bước sẽ ghi đơn. */
     public function quote(): void
     {
-        $user = $this->requireUser(true);
         ['errors' => $errors, 'booking' => $booking] = BookingService::validate($_GET);
         if ($errors !== []) {
             Response::json(['success' => false, 'error' => (string) (reset($errors)[0] ?? 'Thông tin chưa hợp lệ.')], 422);
         }
         try {
-            $deposit = BookingService::plan((int) $user['id'], $booking)['deposit'];
+            $deposit = BookingService::plan((int) (Auth::user()['id'] ?? 0), $booking)['deposit'];
         } catch (BookingException $e) {
             Response::json(['success' => false, 'error' => $e->getMessage()], 409);
         }
@@ -114,8 +124,19 @@ final class BookingController extends Controller
 
     public function store(): void
     {
-        $user = $this->requireUser();
         CSRF::verify();
+        if (!Auth::check()) {
+            $fields = ['reservation_type', 'reservation_date', 'start_time', 'end_time', 'party_size', 'zone_id', 'combo_code', 'special_requests'];
+            $draft = array_map(
+                static fn (mixed $value): string => is_scalar($value) ? mb_substr((string) $value, 0, 500) : '',
+                array_intersect_key($_POST, array_flip($fields)),
+            );
+            $tables = is_array($_POST['table_ids'] ?? null) ? array_filter($_POST['table_ids'], 'is_scalar') : [];
+            $_SESSION[self::DRAFT] = $draft + ['table_ids' => array_map('intval', array_slice($tables, 0, 20))];
+            Flash::set('info', 'Đăng nhập để hoàn tất đặt bàn. Thông tin bạn vừa điền vẫn được giữ.');
+            Response::redirect('/login?next=' . rawurlencode('/bookings/create'));
+        }
+        $user = $this->requireUser();
 
         $customer = Database::fetchOne('SELECT id FROM customers WHERE user_id = %s', [(int) $user['id']]);
         if ($customer === null) {

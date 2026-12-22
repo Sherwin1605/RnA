@@ -22,7 +22,7 @@ $quickChips = [
      data-login-url="<?= e(url('/login?next=' . rawurlencode($widgetPath))) ?>"
      data-ai-page-url="<?= e(url('/ai')) ?>">
     <div class="ai-fab-teaser" id="aiFabTeaser" role="status">
-        <span><img class="ai-logo" src="<?= asset('images/logo-mark.png') ?>" alt="" width="64" height="64"> <strong>Tư vấn món &amp; đặt bàn nhanh</strong> cùng Trợ lý R&amp;A!</span>
+        <span><strong>Tư vấn món &amp; đặt bàn nhanh</strong> cùng Trợ lý R&amp;A!</span>
         <button type="button" class="ai-fab-teaser__close" aria-label="Ẩn gợi ý" data-ai-teaser-close>&times;</button>
     </div>
 

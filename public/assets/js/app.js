@@ -227,7 +227,7 @@
             const values = window.appCharts.revenueByMonth.map(function (row) { return Number(row.revenue) || 0; });
             new Chart(revenue, {
                 type: 'line',
-                data: { labels: labels, datasets: [{ label: 'Doanh thu (VND)', data: values, borderColor: '#1a1a1a', backgroundColor: 'rgba(26,26,26,0.06)', pointBackgroundColor: '#8a6a4f', fill: true, tension: 0.3 }] },
+                data: { labels: labels, datasets: [{ label: 'Doanh thu (₫)', data: values, borderColor: '#1a1a1a', backgroundColor: 'rgba(26,26,26,0.06)', pointBackgroundColor: '#8a6a4f', fill: true, tension: 0.3 }] },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
             });
         }

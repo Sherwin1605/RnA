@@ -338,4 +338,38 @@ check('TCX-34', 'Trang chủ', 'Màn hình đầu chỉ có một ô hỏi AI v�
     substr_count($hero[0] ?? '', 'data-hero-ai-form') === 1 && substr_count($hero[0] ?? '', '/bookings/create') === 1 && !str_contains($hero[0] ?? '', '/ai"') && substr_count($homePage['raw'], ' data-section') <= 4,
     substr_count($homePage['raw'], ' data-section') . ' phần');
 
+// TCX-35..38: khách xem bàn trống trước khi đăng nhập, ký hiệu tiền, biểu tượng, chữ trang chủ
+$guest = (string) tempnam(sys_get_temp_dir(), 'tcx');
+$guestForm = page('/bookings/create', $guest);
+$guestAvail = req('GET', '/bookings/availability?date=' . $day . '&start=18:00&end=20:00', null, $guest);
+$guestQuote = req('GET', '/bookings/quote?reservation_type=table&reservation_date=' . $day . '&start_time=18:00&end_time=20:00&party_size=2', null, $guest);
+check('TCX-35', 'Đặt bàn', 'Khách chưa đăng nhập xem được form, bàn trống và tiền cọc', '200, 200, 200; JSON không có thông tin khách khác',
+    $guestForm['code'] === 200 && str_contains($guestForm['raw'], 'id="bookingForm"') && $guestAvail['code'] === 200 && !preg_match('/name|phone|email/i', $guestAvail['raw']) && $guestQuote['code'] === 200,
+    $guestForm['code'] . ', ' . $guestAvail['code'] . ', ' . $guestQuote['code']);
+$draftBefore = (int) db()->query('SELECT COUNT(*) FROM reservations')->fetchColumn();
+$freeId = 0;
+foreach ($guestAvail['json']['tables'] ?? [] as $t) if ($t['free'] && $t['capacity'] >= 2) { $freeId = (int) $t['id']; break; }
+$sent = form_post('/bookings', ['reservation_type' => 'table', 'reservation_date' => $day, 'start_time' => '18:30', 'end_time' => '20:00', 'party_size' => '2', 'special_requests' => 'TCX ghi chú khách', 'table_ids' => [$freeId]], ['jar' => $guest, 'csrf' => csrf_from_html($guestForm['raw'])]);
+$draftAfter = (int) db()->query('SELECT COUNT(*) FROM reservations')->fetchColumn();
+$loginPage = page('/login?next=' . rawurlencode('/bookings/create'), $guest);
+form_post('/login', ['email' => 'customer@demo.local', 'password' => 'Customer123!', 'next' => '/bookings/create'], ['jar' => $guest, 'csrf' => csrf_from_html($loginPage['raw'])]);
+$restored = page('/bookings/create', $guest);
+check('TCX-36', 'Đặt bàn', 'Khách gửi form thì mới phải đăng nhập; đăng nhập xong còn nguyên thông tin và bàn đã chọn', 'chuyển tới /login, chưa tạo đơn, form điền lại',
+    $sent['code'] === 302 && str_contains($sent['location'], '/login?next=') && $draftAfter === $draftBefore && str_contains($restored['raw'], 'TCX ghi chú khách')
+    && str_contains($restored['raw'], 'value="18:30"') && preg_match('/value="' . $freeId . '" checked/', $restored['raw']) === 1,
+    $sent['code'] . ' ' . $sent['location']);
+$pub = page('/')['raw'] . page('/menu')['raw'] . page('/combos')['raw'];
+check('TCX-37', 'Giao diện', 'Giá dùng thống nhất ký hiệu ₫; trang chủ không còn dòng mô tả cũ', 'có ₫, không có VND',
+    preg_match('/\d\s₫/u', $pub) === 1 && !preg_match('/\d\sVND/', $pub) && !str_contains($pub, 'từ tô phở một người'), '');
+$iconFile = (string) file_get_contents(__DIR__ . '/../public/assets/js/icons.js');
+$used = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../app', FilesystemIterator::SKIP_DOTS)) as $file) {
+    $source = (string) file_get_contents((string) $file);
+    preg_match_all('/data-lucide="([a-z0-9-]+)"/', $source, $m1);
+    preg_match_all("/'icon' => '([a-z0-9-]+)'/", $source, $m2);
+    $used = array_merge($used, $m1[1], $m2[1]);
+}
+$missingIcons = array_filter(array_unique($used), static fn (string $n): bool => !str_contains($iconFile, '"' . $n . '":'));
+check('TCX-38', 'Giao diện', 'Bộ biểu tượng rút gọn có đủ mọi biểu tượng đang dùng', 'không thiếu, dưới 40 KB', count($used) > 30 && $missingIcons === [] && strlen($iconFile) < 40960, implode(', ', $missingIcons));
+
 exit(finish_summary());
