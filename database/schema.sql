@@ -380,6 +380,7 @@ CREATE TABLE order_items (
   unit_price DECIMAL(12,2) NOT NULL,
   total DECIMAL(12,2) NOT NULL,
   notes VARCHAR(255) NULL,
+  served_at TIMESTAMP NULL,
   PRIMARY KEY (id),
   CONSTRAINT fk_oi_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   CONSTRAINT fk_oi_item FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE RESTRICT,
@@ -671,6 +672,28 @@ CREATE TABLE IF NOT EXISTS ai_tool_logs (
   status VARCHAR(20) NOT NULL DEFAULT 'ok',
   CONSTRAINT chk_ai_tool_status CHECK (status IN ('ok','blocked','needs_approval','error')),
   latency_ms INTEGER NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key VARCHAR(90) NOT NULL PRIMARY KEY,
+  hits INTEGER NOT NULL,
+  reset_at BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash CHAR(64) NOT NULL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at BIGINT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets (user_id);
+
+CREATE TABLE IF NOT EXISTS uploads (
+  path VARCHAR(120) NOT NULL PRIMARY KEY,
+  mime VARCHAR(40) NOT NULL,
+  data BYTEA NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

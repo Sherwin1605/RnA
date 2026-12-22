@@ -47,6 +47,7 @@ use App\Controllers\Admin\StaffController;
 use App\Controllers\Admin\SettingController;
 use App\Core\Request;
 use App\Core\Router;
+use App\Services\Uploader;
 
 $router = new Router();
 
@@ -70,9 +71,15 @@ $router->get('/login', [AuthController::class, 'login']);
 $router->post('/login', [AuthController::class, 'authenticate']);
 $router->get('/register', [AuthController::class, 'register']);
 $router->post('/register', [AuthController::class, 'store']);
+$router->get('/forgot-password', [AuthController::class, 'forgot']);
+$router->post('/forgot-password', [AuthController::class, 'sendReset']);
+$router->get('/reset-password', [AuthController::class, 'reset']);
+$router->post('/reset-password', [AuthController::class, 'applyReset']);
 $router->post('/logout', [AuthController::class, 'logout']);
 $router->get('/auth/google', [AuthController::class, 'google']);
 $router->get('/auth/google/callback', [AuthController::class, 'googleCallback']);
+
+$router->get('/uploads/{folder}/{file}', static fn (array $params) => Uploader::send($params['folder'], $params['file']));
 
 $router->get('/profile', [AccountController::class, 'profile']);
 $router->post('/profile', [AccountController::class, 'updateProfile']);
@@ -103,7 +110,13 @@ $router->get('/admin/bookings/{id}', [AdminBookingController::class, 'show']);
 $router->post('/admin/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
 
 $router->get('/admin/orders', [AdminOrderController::class, 'index']);
+$router->get('/admin/orders/create', [AdminOrderController::class, 'create']);
+$router->get('/admin/orders/kitchen', [AdminOrderController::class, 'kitchen']);
+$router->post('/admin/orders', [AdminOrderController::class, 'store']);
 $router->get('/admin/orders/{id}', [AdminOrderController::class, 'show']);
+$router->get('/admin/orders/{id}/items', [AdminOrderController::class, 'addForm']);
+$router->post('/admin/orders/{id}/items', [AdminOrderController::class, 'addItems']);
+$router->post('/admin/orders/{id}/pay', [AdminOrderController::class, 'pay']);
 $router->post('/admin/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
 
 $router->get('/admin/staff', [StaffController::class, 'index']);
@@ -111,6 +124,7 @@ $router->get('/admin/staff/shifts', [StaffController::class, 'shifts']);
 $router->post('/admin/staff/shifts', [StaffController::class, 'storeShift']);
 $router->get('/admin/staff/create', [StaffController::class, 'create']);
 $router->post('/admin/staff', [StaffController::class, 'store']);
+$router->post('/admin/staff/reset-link', [StaffController::class, 'resetLink']);
 $router->get('/admin/staff/{id}/edit', [StaffController::class, 'edit']);
 $router->post('/admin/staff/{id}', [StaffController::class, 'update']);
 

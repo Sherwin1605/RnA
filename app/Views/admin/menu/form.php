@@ -2,7 +2,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <h1 class="h4 mb-0"><?= $isEdit ? 'Sửa món' : 'Thêm món' ?></h1>
-        <p class="text-muted small mb-0">Điền thông tin món và tải lên ảnh (JPEG/PNG/WebP, tối đa 5 MB).</p>
+        <p class="text-muted small mb-0">Điền thông tin món và tải lên ảnh (JPEG/PNG/WebP, ảnh lớn được tự thu nhỏ).</p>
     </div>
     <a class="btn btn-outline-secondary" href="<?= url('/admin/menu') ?>">← Danh sách</a>
 </div>
@@ -37,9 +37,9 @@
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="image">Ảnh món</label>
-                <input class="form-control" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+                <input class="form-control" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" data-shrink-image>
                 <?php if (!empty($item['image_path'])): ?>
-                    <div class="form-text">Ảnh hiện tại: <img src="<?= e(url((string) $item['image_path'])) ?>" alt="current" style="max-width: 120px; max-height: 80px;"></div>
+                    <div class="form-text">Ảnh hiện tại: <img src="<?= e(dish_image((string) $item['image_path'])) ?>" alt="current" style="max-width: 120px; max-height: 80px;"></div>
                 <?php endif; ?>
             </div>
             <div class="col-md-6 d-flex align-items-end">

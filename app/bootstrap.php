@@ -27,7 +27,9 @@ $isSessionlessApi = in_array($requestPathForSession, ['/api/menu', '/api/combos'
     && !$hasSessionCookie
     && empty($_SERVER['HTTP_AUTHORIZATION']);
 
-if ($isCacheablePublic || $isSessionlessApi) {
+$isUploadedImage = $requestMethod === 'GET' && str_starts_with($requestPathForSession, '/uploads/');
+
+if ($isCacheablePublic || $isSessionlessApi || $isUploadedImage) {
     // Public pages for anonymous users do not need PHP sessions. Skipping the
     // session handler removes one DB read/write per request and allows the
     // page cache/CDN to serve the HTML without a Set-Cookie header.

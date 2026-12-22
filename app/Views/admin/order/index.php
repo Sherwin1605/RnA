@@ -3,6 +3,10 @@
         <h1 class="h4 mb-0">Đơn hàng</h1>
         <p class="text-muted small mb-0">Quản lý đơn tại bàn, mang về và tiệc.</p>
     </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="<?= url('/admin/orders/kitchen') ?>">Màn hình bếp</a>
+        <?php if (can('order.manage')): ?><a class="btn btn-app" href="<?= url('/admin/orders/create') ?>">+ Tạo đơn</a><?php endif; ?>
+    </div>
 </div>
 
 <div class="card app-card mb-3">
@@ -12,7 +16,7 @@
                 <select class="form-select" name="status">
                     <option value="">Tất cả trạng thái</option>
                     <?php foreach ($statuses as $status): ?>
-                        <option value="<?= e((string) $status) ?>" <?= selected($filters['status'] ?? '', $status) ?>><?= e((string) $status) ?></option>
+                        <option value="<?= e((string) $status) ?>" <?= selected($filters['status'] ?? '', $status) ?>><?= e(status_text((string) $status)) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -20,7 +24,7 @@
                 <select class="form-select" name="type">
                     <option value="">Tất cả loại</option>
                     <?php foreach ($types as $type): ?>
-                        <option value="<?= e((string) $type) ?>" <?= selected($filters['type'] ?? '', $type) ?>><?= e((string) $type) ?></option>
+                        <option value="<?= e((string) $type) ?>" <?= selected($filters['type'] ?? '', $type) ?>><?= e(status_text((string) $type)) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -40,10 +44,10 @@
                     <tr>
                         <td><?= e((string) ($order['code'] ?? '')) ?></td>
                         <td><?= e((string) ($order['customer_name'] ?? '')) ?></td>
-                        <td><?= e((string) ($order['order_type'] ?? '')) ?></td>
+                        <td><?= e(status_text((string) ($order['order_type'] ?? ''))) ?></td>
                         <td><?= (int) ($order['item_count'] ?? 0) ?></td>
                         <td><?= status_badge((string) ($order['status'] ?? '')) ?></td>
-                        <td><?= e((string) ($order['invoice_code'] ?? '—')) ?><br><span class="small text-muted"><?= e((string) ($order['invoice_status'] ?? '')) ?></span></td>
+                        <td><?= e((string) ($order['invoice_code'] ?? '—')) ?><br><span class="small text-muted"><?= e(status_text((string) ($order['invoice_status'] ?? ''))) ?></span></td>
                         <td><?= e(format_money($order['total'] ?? 0)) ?></td>
                         <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="<?= url('/admin/orders/' . (int) ($order['id'] ?? 0)) ?>">Chi tiết</a></td>
                     </tr>

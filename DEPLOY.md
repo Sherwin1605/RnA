@@ -153,7 +153,10 @@ Dùng khi cần deploy/rollback độc lập hoặc Services Beta chưa phù h�
 |:-----------|:---------------------------|
 | 🔑 Session | `DatabaseSessionHandler` lưu trong bảng `sessions` của PostgreSQL |
 | 📝 Log | `Logger` ghi file nếu được, đồng thời `error_log` ra runtime log của Vercel |
-| 🖼️ Upload | Bị chặn khi chạy trên Vercel (ổ đĩa không bền); cần object storage nếu muốn upload |
+| 🖼️ Upload | Ảnh món và combo lưu trong bảng `uploads` của PostgreSQL (ổ đĩa Vercel không bền), phục vụ tại `/uploads/...` và được CDN nhớ lâu |
+| ✉️ Gửi thư | Đặt `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` để gửi liên kết đặt lại mật khẩu; bỏ trống thì quản trị viên cấp liên kết ở trang Nhân sự |
+| 🛡️ Giới hạn | Đăng nhập sai và lượt hỏi AI đếm trong bảng `rate_limits`; chỉnh bằng `AI_GUEST_DAILY_LIMIT`, `AI_USER_DAILY_LIMIT`, `AI_GUEST_TOTAL_DAILY_LIMIT` |
+| 🧾 Thuế | `ORDER_VAT_PERCENT` (mặc định 8) cho đơn tạo ở trang quản trị |
 | ⏰ Cron/queue | Không có; dùng Vercel Cron/Queues nếu cần tác vụ nền |
 
 ---

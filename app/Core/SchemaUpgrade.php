@@ -21,7 +21,8 @@ final class SchemaUpgrade
     private const LOCK_KEY = 860117;
 
     /** Tables and columns the current code needs. */
-    private const REQUIRED_TABLES = ['kb_documents', 'kb_chunks', 'ai_action_requests', 'ai_tool_logs'];
+    private const REQUIRED_TABLES = ['kb_documents', 'kb_chunks', 'ai_action_requests', 'ai_tool_logs',
+        'rate_limits', 'password_resets', 'uploads'];
 
     private static bool $done = false;
 

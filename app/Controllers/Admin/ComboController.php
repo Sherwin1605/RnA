@@ -189,13 +189,9 @@ final class ComboController extends Controller
 
     private function upload(?string $current, string $back): ?string
     {
-        $file = $_FILES['image'] ?? null;
-        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-            return $current;
-        }
         try {
-            return Uploader::store($file, 'combos');
-        } catch (\Throwable $e) {
+            return Uploader::fromForm($current, 'combos');
+        } catch (\RuntimeException $e) {
             Flash::set('error', $e->getMessage());
             Response::redirect($back);
         }

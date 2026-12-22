@@ -296,6 +296,9 @@ if (!function_exists('dish_image')) {
             if (is_file(ROOT . '/public' . $relative)) {
                 return versioned_url($relative);
             }
+            if (str_starts_with($relative, '/uploads/')) {
+                return url($relative); // ảnh tải lên nằm trong CSDL, xem Uploader
+            }
         }
         return asset($fallback);
     }

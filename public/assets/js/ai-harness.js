@@ -568,7 +568,7 @@
                 const data = await apiPost('/api/ai/chat', payload);
                 const answer = data.answer || data.error || 'Xin lỗi, chưa có phản hồi.';
                 appendBubble('assistant', answer, data);
-                if (!ctx.loggedIn) {
+                if (!ctx.loggedIn && data.success !== false) {
                     guestHistory.push({ role: 'user', content: msg });
                     guestHistory.push({ role: 'assistant', content: answer });
                 }

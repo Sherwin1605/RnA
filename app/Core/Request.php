@@ -108,7 +108,26 @@ final class Request
 
     public function ip(): string
     {
-        return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        return self::clientIp();
+    }
+
+    /**
+     * IP thật của khách. Sau proxy (Vercel, máy chủ nội bộ) REMOTE_ADDR là của proxy nên đọc header
+     * do proxy ghi đè; khi khách nối thẳng vào máy chủ thì bỏ qua header vì khách tự đặt được.
+     */
+    public static function clientIp(): string
+    {
+        $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $public = filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        if (!$public || Env::get('VERCEL') !== null || Env::get('VERCEL_ENV') !== null) {
+            foreach (['HTTP_X_VERCEL_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR'] as $header) {
+                $ip = trim(explode(',', (string) ($_SERVER[$header] ?? ''))[0]);
+                if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+                    return $ip;
+                }
+            }
+        }
+        return $remote !== '' ? $remote : '0.0.0.0';
     }
 
     public function userAgent(): string

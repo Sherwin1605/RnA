@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Logger;
+use App\Core\Request;
 
 final class AuditService
 {
@@ -30,7 +31,7 @@ final class AuditService
                     $entityId,
                     $old === null ? null : json_encode($old, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     $new === null ? null : json_encode($new, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    $ip ?? $_SERVER['REMOTE_ADDR'] ?? null,
+                    $ip ?? Request::clientIp(),
                     $userAgent ?? substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255),
                 ],
             );

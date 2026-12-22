@@ -32,3 +32,20 @@
         </div>
     </div>
 </div>
+
+<?php if (can('user.manage')): ?>
+<div class="card app-card">
+    <div class="card-body">
+        <h2 class="h6 text-uppercase text-muted mb-3">Khách hoặc nhân viên quên mật khẩu</h2>
+        <form method="post" action="<?= url('/admin/staff/reset-link') ?>" class="row g-2 align-items-end">
+            <?= csrf_field() ?>
+            <div class="col-md-5">
+                <label class="form-label" for="reset_email">Email tài khoản</label>
+                <input class="form-control" id="reset_email" name="email" type="email" required>
+            </div>
+            <div class="col-md-4"><button class="btn btn-outline-secondary" type="submit">Tạo liên kết đặt lại</button></div>
+        </form>
+        <p class="form-text mb-0">Chỉ gửi liên kết sau khi đã xác minh đúng người. Ai có liên kết đều đổi được mật khẩu.</p>
+    </div>
+</div>
+<?php endif; ?>

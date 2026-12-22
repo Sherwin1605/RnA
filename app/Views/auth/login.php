@@ -14,6 +14,7 @@
         <input id="password" name="password" type="password" required autocomplete="current-password"<?= invalid_attr('password') ?>>
         <?= field_error('password') ?>
     </div>
+    <p class="auth-forgot"><a href="<?= url('/forgot-password') ?>">Quên mật khẩu?</a></p>
     <button class="btn-ra btn-ra--accent btn-ra--block" type="submit">Đăng nhập</button>
 </form>
 <?php if (\App\Services\GoogleOAuthService::enabled()): ?>

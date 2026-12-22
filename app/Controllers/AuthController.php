@@ -10,10 +10,14 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Flash;
 use App\Core\Request;
+use App\Core\RateLimiter;
 use App\Core\Response;
+use App\Core\TooManyAttempts;
 use App\Core\Validator;
 use App\Services\AuditService;
 use App\Services\GoogleOAuthService;
+use App\Services\Mailer;
+use App\Services\PasswordResetService;
 use RuntimeException;
 
 final class AuthController extends Controller
@@ -44,7 +48,13 @@ final class AuthController extends Controller
             Response::redirect('/login' . ($data['next'] ?? '' ? '?next=' . rawurlencode((string) $data['next']) : ''));
         }
 
-        if (!Auth::attempt((string) $data['email'], (string) $data['password'])) {
+        try {
+            $ok = Auth::attempt((string) $data['email'], (string) $data['password']);
+        } catch (TooManyAttempts $e) {
+            Flash::set('error', $e->getMessage());
+            Response::redirect('/login');
+        }
+        if (!$ok) {
             Flash::set('error', 'Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị tạm khóa.');
             Response::redirect('/login');
         }
@@ -197,6 +207,63 @@ final class AuthController extends Controller
         Auth::login(['id' => $userId]);
         Flash::set('success', 'Đăng ký thành công. Chào mừng bạn!');
         Response::redirect('/profile');
+    }
+
+    /** GET /forgot-password */
+    public function forgot(): void
+    {
+        $this->view('auth/forgot', ['title' => 'Quên mật khẩu', 'mailReady' => Mailer::enabled()], 'auth');
+    }
+
+    /** POST /forgot-password: câu trả lời giống nhau dù email có tài khoản hay không. */
+    public function sendReset(): void
+    {
+        CSRF::verify();
+        $data = $_POST;
+        $validator = new Validator($data, ['email' => 'Email']);
+        $validator->required('email')->email('email');
+        if (!$validator->passes()) {
+            Flash::keepOld($data);
+            $this->errors($validator->errors());
+            Response::redirect('/forgot-password');
+        }
+        $email = strtolower(trim((string) $data['email']));
+        $wait = RateLimiter::hit('reset-ip', Request::clientIp(), 10, 3600);
+        if ($wait !== null) {
+            Flash::set('error', 'Bạn đã yêu cầu quá nhiều lần. Vui lòng ' . RateLimiter::waitText($wait) . '.');
+            Response::redirect('/forgot-password');
+        }
+        if (Mailer::enabled() && RateLimiter::hit('reset-email', $email, 3, 3600) === null) {
+            PasswordResetService::sendTo($email);
+        }
+        Flash::set('success', 'Nếu email này có tài khoản, chúng tôi đã gửi liên kết đặt lại mật khẩu. Liên kết có hiệu lực 30 phút, bạn kiểm tra cả hộp thư rác nhé.');
+        Response::redirect('/forgot-password');
+    }
+
+    /** GET /reset-password?token=... */
+    public function reset(): void
+    {
+        $token = $this->request()->inputString('token');
+        $this->view('auth/reset', ['title' => 'Đặt lại mật khẩu', 'token' => $token, 'valid' => PasswordResetService::userFor($token) !== null], 'auth');
+    }
+
+    /** POST /reset-password */
+    public function applyReset(): void
+    {
+        CSRF::verify();
+        $data = $_POST;
+        $token = $this->request()->inputString('token');
+        $validator = new Validator($data, ['password' => 'Mật khẩu mới']);
+        $validator->required('password')->min('password', 8)->confirmed('password');
+        if (!$validator->passes()) {
+            $this->errors($validator->errors());
+            Response::redirect('/reset-password?token=' . rawurlencode($token));
+        }
+        if (!PasswordResetService::reset($token, (string) $data['password'])) {
+            Response::redirect('/reset-password?token=' . rawurlencode($token));
+        }
+        Flash::set('success', 'Đã đặt mật khẩu mới. Bạn đăng nhập lại nhé.');
+        Response::redirect('/login');
     }
 
     public function logout(): void

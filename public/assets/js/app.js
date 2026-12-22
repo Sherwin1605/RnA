@@ -156,6 +156,37 @@
         });
     }
 
+    // Ảnh món/combo: thu nhỏ ngay trên máy trước khi gửi, vì máy chủ giới hạn dung lượng yêu cầu.
+    document.querySelectorAll('input[data-shrink-image]').forEach(function (input) {
+        input.addEventListener('change', async function () {
+            const file = input.files && input.files[0];
+            if (!file || file.size < 600 * 1024) return;
+            const submit = input.form && input.form.querySelector('[type="submit"]');
+            if (submit) submit.disabled = true;
+            try {
+                const bitmap = await createImageBitmap(file);
+                const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(bitmap.width * scale);
+                canvas.height = Math.round(bitmap.height * scale);
+                const pen = canvas.getContext('2d');
+                pen.fillStyle = '#fff';
+                pen.fillRect(0, 0, canvas.width, canvas.height);
+                pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                const blob = await new Promise(function (done) { canvas.toBlob(done, 'image/jpeg', 0.85); });
+                if (blob && blob.size < file.size && input.files[0] === file) {
+                    const box = new DataTransfer();
+                    box.items.add(new File([blob], 'anh.jpg', { type: 'image/jpeg' }));
+                    input.files = box.files;
+                }
+            } catch (e) {
+                // Trình duyệt không đọc được ảnh: gửi tệp gốc, máy chủ sẽ báo lỗi rõ ràng.
+            } finally {
+                if (submit) submit.disabled = false;
+            }
+        });
+    });
+
     // Booking: filter tables by party size when the form is rendered.
     const partySizeInput = document.getElementById('party_size');
     if (partySizeInput) {

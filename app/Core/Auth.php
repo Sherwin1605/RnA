@@ -86,9 +86,11 @@ final class Auth
         return in_array($permission, $user['permissions'] ?? [], true);
     }
 
+    /** @throws TooManyAttempts khi email hoặc IP này đã nhập sai quá nhiều lần */
     public static function attempt(string $email, string $password): bool
     {
         $email = strtolower(trim($email));
+        LoginThrottle::check($email);
         $user = Database::fetchOne(
             'SELECT id, password_hash, is_active FROM users WHERE email = %s LIMIT 1',
             [$email],
@@ -101,10 +103,11 @@ final class Auth
             return false;
         }
 
+        LoginThrottle::succeeded($email);
         session_regenerate_id(true);
         $_SESSION['auth_user_id'] = (int) $user['id'];
         $_SESSION['auth_time'] = time();
-        $_SESSION['auth_ip'] = $_SERVER['REMOTE_ADDR'] ?? '';
+        $_SESSION['auth_ip'] = Request::clientIp();
 
         Database::execute('UPDATE users SET last_login_at = NOW() WHERE id = %s', [(int) $user['id']]);
         AuditService::log('auth.login', 'users', (int) $user['id'], null, ['email' => $email]);
@@ -118,7 +121,7 @@ final class Auth
         session_regenerate_id(true);
         $_SESSION['auth_user_id'] = (int) $user['id'];
         $_SESSION['auth_time'] = time();
-        $_SESSION['auth_ip'] = $_SERVER['REMOTE_ADDR'] ?? '';
+        $_SESSION['auth_ip'] = Request::clientIp();
         self::$user = null;
         self::$checked = false;
     }
@@ -161,7 +164,9 @@ final class Auth
             }
             Response::redirect('/login?next=' . rawurlencode($_SERVER['REQUEST_URI'] ?? '/'));
         }
-        if (!self::can($permission)) {
+        // Vai trò khách có menu.view, booking.view, order.view cho dữ liệu của chính mình;
+        // mọi nơi gọi hàm này đều là trang/API quản trị nên khách luôn bị từ chối.
+        if ($user['role'] === 'customer' || !self::can($permission)) {
             if ($json || Request::wantsJson()) {
                 Response::json(['success' => false, 'error' => 'Forbidden: missing permission ' . $permission], 403);
             }

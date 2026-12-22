@@ -61,6 +61,7 @@ tests/
 | ✅ Chức năng (24 ca) | `php tools/run_core_tests.php` | `evidence/functional/core_test_results.json` |
 | ➕ Bổ sung (TCX) | `php tools/run_extra_tests.php` | Console |
 | 🔒 An toàn đặt bàn, cọc, phân quyền (TCS) | `php tools/run_safety_tests.php` (cần thêm AI ở `:8001`) | Console |
+| 🧾 Tạo đơn, ảnh, đăng nhập, giới hạn AI (TCO) | `php tools/run_ops_tests.php` | Console |
 | 🚦 Tải | `cd tests/load && npm install autocannon && node load_test.js` | `evidence/load/load_results.json` |
 | 🛡️ Bảo mật | `python3 tests/security/security_audit.py` | `evidence/security/security_report.{json,md}` |
 | ♿ Accessibility | Xem [`accessibility/README.md`](accessibility/README.md) | `evidence/accessibility/` |

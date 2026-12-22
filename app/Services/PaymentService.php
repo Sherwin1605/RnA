@@ -53,38 +53,59 @@ final class PaymentService
         return Database::fetchOne('SELECT * FROM invoices WHERE invoice_code = %s', [$code]);
     }
 
-    /** Đổi trạng thái đơn hàng; hoàn thành đơn thì thu tiền và trừ kho, hủy đơn thì hủy hoá đơn. */
-    public static function changeOrderStatus(int $orderId, string $status): void
+    /**
+     * Đổi trạng thái đơn hàng; hoàn thành đơn thì thu tiền và trừ kho, hủy đơn thì hủy hoá đơn.
+     * Đơn đã hoàn thành hoặc đã hủy là trạng thái cuối vì tiền và kho đã được ghi sổ.
+     *
+     * @param string $method cách khách trả phần còn lại khi hoàn thành đơn: cash hoặc transfer
+     * @throws OrderException khi đổi ngược một đơn đã kết thúc
+     */
+    public static function changeOrderStatus(int $orderId, string $status, string $method = 'cash'): void
     {
-        Database::transaction(static function () use ($orderId, $status): void {
+        Database::transaction(static function () use ($orderId, $status, $method): void {
             $order = Database::fetchOne('SELECT * FROM orders WHERE id = %s FOR UPDATE', [$orderId]);
             if ($order === null) {
                 return;
             }
+            if (in_array($order['status'], OrderService::FINAL_STATUSES, true)) {
+                if ($order['status'] === $status) {
+                    return;
+                }
+                throw new OrderException('Đơn đã ' . mb_strtolower(status_text((string) $order['status'])) . ' nên không đổi trạng thái được nữa.');
+            }
             Database::execute('UPDATE orders SET status = %s WHERE id = %s', [$status, $orderId]);
+            if (in_array($status, ['served', 'completed'], true)) {
+                Database::execute('UPDATE order_items SET served_at = NOW() WHERE order_id = %s AND served_at IS NULL', [$orderId]);
+            }
 
             if ($status === 'cancelled') {
                 Database::execute('UPDATE invoices SET status = %s WHERE order_id = %s', ['cancelled', $orderId]);
                 Database::execute('UPDATE payments SET status = %s WHERE invoice_id IN (SELECT id FROM invoices WHERE order_id = %s)', ['cancelled', $orderId]);
             } elseif ($status === 'completed') {
-                self::collectOrder($order);
+                self::collectOrder($order, $method);
                 self::decrementStockForOrder($orderId);
+                if ($order['reservation_id'] !== null) {
+                    Database::execute(
+                        "UPDATE reservations SET status = 'completed' WHERE id = %s AND status = 'seated'
+                         AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.reservation_id = reservations.id AND o.status NOT IN ('completed', 'cancelled'))",
+                        [$order['reservation_id']],
+                    );
+                }
             }
         });
     }
 
     /**
-     * Ghi nhận phần tiền còn phải thu của đơn: tổng đơn trừ tiền đã trả và tiền cọc của đặt bàn
-     * (cọc đã là một khoản thu riêng). Gọi lại nhiều lần không ghi thêm tiền.
+     * Phần tiền còn phải thu của đơn: tổng đơn trừ tiền đã trả và tiền cọc của đặt bàn (cọc đã là một khoản thu riêng).
      *
      * @param array<string, mixed> $order
      */
-    private static function collectOrder(array $order): void
+    public static function amountDue(array $order): float
     {
-        $invoiceId = (int) self::createOrderInvoice((int) $order['id'])['id'];
-        Database::execute('UPDATE invoices SET status = %s WHERE id = %s', ['paid', $invoiceId]);
-
-        $paid = (float) Database::fetchValue("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE invoice_id = %s AND status = 'paid'", [$invoiceId]);
+        $paid = (float) Database::fetchValue(
+            "SELECT COALESCE(SUM(p.amount), 0) FROM payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.order_id = %s AND p.status = 'paid'",
+            [$order['id']],
+        );
         // Một lượt đặt bàn có nhiều đơn thì cọc chỉ trừ vào đơn hoàn thành đầu tiên.
         $deposit = $order['reservation_id'] === null ? 0.0 : (float) Database::fetchValue(
             "SELECT deposit_paid FROM reservations r WHERE id = %s AND status <> 'cancelled'
@@ -92,16 +113,40 @@ final class PaymentService
             [$order['reservation_id'], $order['id']],
             0,
         );
-        $due = (float) $order['total'] - $paid - $deposit;
+        return max(0.0, (float) $order['total'] - $paid - $deposit);
+    }
+
+    /** Hóa đơn của đơn hàng (nếu đã có) luôn khớp số tiền của đơn sau khi gọi thêm món. */
+    public static function syncOrderInvoice(int $orderId): void
+    {
+        Database::execute(
+            'UPDATE invoices i SET subtotal = o.subtotal, discount = o.discount, tax = o.tax, total = o.total
+             FROM orders o WHERE o.id = i.order_id AND o.id = %s',
+            [$orderId],
+        );
+    }
+
+    /**
+     * Ghi nhận phần tiền còn phải thu của đơn.
+     *
+     * @param array<string, mixed> $order
+     */
+    private static function collectOrder(array $order, string $method): void
+    {
+        $due = self::amountDue($order);
+        $invoiceId = (int) self::createOrderInvoice((int) $order['id'], $method)['id'];
+        self::syncOrderInvoice((int) $order['id']);
+        Database::execute('UPDATE invoices SET status = %s, payment_method = %s WHERE id = %s', ['paid', $method, $invoiceId]);
+
         $open = Database::fetchValue("SELECT id FROM payments WHERE invoice_id = %s AND status IN ('pending', 'cancelled') ORDER BY id DESC LIMIT 1", [$invoiceId]);
         if ($due <= 0) {
             Database::execute("UPDATE payments SET status = 'cancelled' WHERE invoice_id = %s AND status = 'pending'", [$invoiceId]);
         } elseif ($open !== null) {
-            Database::execute("UPDATE payments SET status = 'paid', amount = %s, paid_at = NOW() WHERE id = %s", [$due, $open]);
+            Database::execute("UPDATE payments SET status = 'paid', provider = %s, method = %s, amount = %s, paid_at = NOW() WHERE id = %s", [$method, $method, $due, $open]);
         } else {
             Database::execute(
-                "INSERT INTO payments (invoice_id, provider, amount, method, status, paid_at) VALUES (%s, 'cash', %s, 'cash', 'paid', NOW())",
-                [$invoiceId, $due],
+                "INSERT INTO payments (invoice_id, provider, amount, method, status, paid_at) VALUES (%s, %s, %s, %s, 'paid', NOW())",
+                [$invoiceId, $method, $due, $method],
             );
         }
     }

@@ -74,14 +74,11 @@ final class MenuController extends Controller
         }
 
         $imagePath = null;
-        $uploadFile = $_FILES['image'] ?? null;
-        if (is_array($uploadFile) && (int) ($uploadFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
-            try {
-                $imagePath = Uploader::store($uploadFile, 'menu');
-            } catch (\Throwable $e) {
-                Flash::set('error', $e->getMessage());
-                Response::redirect('/admin/menu/create');
-            }
+        try {
+            $imagePath = Uploader::fromForm($imagePath, 'menu');
+        } catch (\RuntimeException $e) {
+            Flash::set('error', $e->getMessage());
+            Response::redirect('/admin/menu/create');
         }
 
         Database::execute(
@@ -136,14 +133,11 @@ final class MenuController extends Controller
         }
 
         $imagePath = $item['image_path'];
-        $uploadFile = $_FILES['image'] ?? null;
-        if (is_array($uploadFile) && (int) ($uploadFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
-            try {
-                $imagePath = Uploader::store($uploadFile, 'menu');
-            } catch (\Throwable $e) {
-                Flash::set('error', $e->getMessage());
-                Response::redirect('/admin/menu/' . $id . '/edit');
-            }
+        try {
+            $imagePath = Uploader::fromForm($imagePath, 'menu');
+        } catch (\RuntimeException $e) {
+            Flash::set('error', $e->getMessage());
+            Response::redirect('/admin/menu/' . $id . '/edit');
         }
 
         Database::execute(

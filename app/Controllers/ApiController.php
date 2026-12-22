@@ -12,11 +12,14 @@ use App\Core\Env;
 use App\Core\Flash;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\TooManyAttempts;
 use App\Core\TextSearch;
 use App\Core\Validator;
+use App\Services\AiQuota;
 use App\Services\AiService;
 use App\Services\BookingException;
 use App\Services\BookingService;
+use App\Services\OrderException;
 use App\Services\PaymentService;
 use App\Services\ReportService;
 use App\Services\SepayService;
@@ -39,11 +42,7 @@ final class ApiController
 
     private static function requirePermission(string $permission): array
     {
-        $user = self::requireUser();
-        if (!Auth::can($permission)) {
-            Response::json(['success' => false, 'error' => 'Forbidden: missing permission ' . $permission], 403);
-        }
-        return $user;
+        return Auth::requirePermission($permission, true);
     }
 
     private static function verifyCsrf(): void
@@ -112,7 +111,13 @@ final class ApiController
         if (!$validator->passes()) {
             Response::json(['success' => false, 'errors' => $validator->errors()], 422);
         }
-        if (!Auth::attempt((string) $data['email'], (string) $data['password'])) {
+        try {
+            $ok = Auth::attempt((string) $data['email'], (string) $data['password']);
+        } catch (TooManyAttempts $e) {
+            header('Retry-After: ' . $e->retryAfter);
+            Response::json(['success' => false, 'error' => $e->getMessage()], 429);
+        }
+        if (!$ok) {
             Response::json(['success' => false, 'error' => 'Invalid credentials.'], 401);
         }
         $user = Auth::user();
@@ -316,10 +321,24 @@ final class ApiController
         Response::json(['success' => true, 'data' => $row]);
     }
 
+    /** Trả 429 khi khách (theo IP) hoặc tài khoản hỏi AI quá nhanh hay hết lượt trong ngày. */
+    private static function limitAi(?array $user, array $data): void
+    {
+        if (trim((string) ($data['message'] ?? '')) === '') {
+            return; // câu trống không gọi mô hình
+        }
+        $denied = AiQuota::take($user !== null ? (int) $user['id'] : null);
+        if ($denied !== null) {
+            header('Retry-After: ' . $denied['retry_after']);
+            Response::json(['success' => false, 'error' => $denied['message']], 429);
+        }
+    }
+
     public static function aiRecommend(): void
     {
         $user = self::requireUser();
         $data = self::request()->jsonBody();
+        self::limitAi($user, $data);
         $result = AiService::recommend($data + ['user_id' => (int) $user['id']]);
         $status = $result['success'] ? 200 : 422;
         Response::json($result, $status);
@@ -332,6 +351,7 @@ final class ApiController
             self::verifyCsrf();
         }
         $data = self::request()->jsonBody();
+        self::limitAi($user, $data);
         $result = AiService::chat($data, $user);
         $status = $result['success'] ? 200 : 422;
         Response::json($result, $status);
@@ -451,7 +471,11 @@ final class ApiController
         if (!in_array($status, ['pending', 'confirmed', 'preparing', 'served', 'completed', 'cancelled'], true)) {
             Response::json(['success' => false, 'error' => 'Invalid status.'], 422);
         }
-        PaymentService::changeOrderStatus((int) $id, $status);
+        try {
+            PaymentService::changeOrderStatus((int) $id, $status);
+        } catch (OrderException $e) {
+            Response::json(['success' => false, 'error' => $e->getMessage()], 409);
+        }
         Response::json(['success' => true, 'data' => ['id' => (int) $id, 'status' => $status]]);
     }
 

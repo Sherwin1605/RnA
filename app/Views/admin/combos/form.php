@@ -72,8 +72,8 @@ $activeValue = old('is_active', $isEdit ? (string) $combo['is_active'] : '1');
         </div>
         <div class="form-grid-2">
             <div class="field">
-                <label for="image">Ảnh combo <span class="hint">(JPEG/PNG/WebP, tối đa 5 MB)</span></label>
-                <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+                <label for="image">Ảnh combo <span class="hint">(JPEG/PNG/WebP, ảnh lớn được tự thu nhỏ)</span></label>
+                <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" data-shrink-image>
             </div>
             <?php if ($isEdit && !empty($combo['image_path'])): ?>
                 <img class="thumb-sm" style="width:120px;height:80px" src="<?= e(dish_image($combo['image_path'])) ?>" alt="Ảnh hiện tại">

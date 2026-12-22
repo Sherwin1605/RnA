@@ -11,6 +11,7 @@ use App\Core\Flash;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Validator;
+use App\Services\PasswordResetService;
 
 final class StaffController extends Controller
 {
@@ -111,6 +112,23 @@ final class StaffController extends Controller
         );
         Flash::set('success', 'Đã thêm ca làm việc.');
         Response::redirect('/admin/staff/shifts?date=' . rawurlencode((string) $data['shift_date']));
+    }
+
+    /** Cấp liên kết đặt lại mật khẩu để gửi tay cho người dùng, dùng khi chưa cấu hình gửi thư. */
+    public function resetLink(): void
+    {
+        $this->requirePermission('user.manage');
+        CSRF::verify();
+        $email = strtolower(trim($this->request()->inputString('email')));
+        $user = Database::fetchOne('SELECT id FROM users WHERE email = %s AND is_active = 1', [$email]);
+        if ($user === null) {
+            Flash::set('error', 'Không có tài khoản đang hoạt động với email này.');
+            Response::redirect('/admin/staff');
+        }
+        $link = PasswordResetService::issueLink((int) $user['id']);
+        $this->audit('user.reset_link', 'users', (int) $user['id'], null, ['email' => $email]);
+        Flash::set('success', 'Liên kết đặt lại mật khẩu cho ' . $email . ' (dùng một lần, trong 30 phút): ' . $link);
+        Response::redirect('/admin/staff');
     }
 
     public function create(): void
