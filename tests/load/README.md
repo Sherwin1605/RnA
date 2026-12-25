@@ -5,7 +5,7 @@
 
 <p align="center">
   <a href="../README.md"><img src="https://img.shields.io/badge/Tests-🧪-2196F3?style=for-the-badge" alt="Tests" /></a>
-  <a href="https://rma-gray.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-🌐-1B4332?style=for-the-badge" alt="Live Demo" /></a>
+  <a href="https://rma-roan.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-🌐-1B4332?style=for-the-badge" alt="Live Demo" /></a>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@ Chỉ dùng GET trên `/`, `/menu`, `/api/menu`; không gửi POST/PUT/DELETE.
 ```bash
 cd tests/load
 npm install autocannon
-BASE_URL=https://rma-gray.vercel.app/ CONCURRENCY=30 DURATION=90 node load_test.js
+BASE_URL=https://rma-roan.vercel.app/ CONCURRENCY=30 DURATION=90 node load_test.js
 ```
 
 | Biến | Ý nghĩa |

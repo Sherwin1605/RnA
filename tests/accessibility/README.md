@@ -5,7 +5,7 @@
 
 <p align="center">
   <a href="../README.md"><img src="https://img.shields.io/badge/Tests-🧪-2196F3?style=for-the-badge" alt="Tests" /></a>
-  <a href="https://rma-gray.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-🌐-1B4332?style=for-the-badge" alt="Live Demo" /></a>
+  <a href="https://rma-roan.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-🌐-1B4332?style=for-the-badge" alt="Live Demo" /></a>
 </p>
 
 <p align="center">
@@ -19,14 +19,14 @@
 
 **Cách nhanh (Chrome + axe DevTools):**
 
-1. Mở `https://rma-gray.vercel.app/` (và `/menu`, `/login`).
+1. Mở `https://rma-roan.vercel.app/` (và `/menu`, `/login`).
 2. Chạy axe với tags `wcag2a, wcag2aa, wcag21a, wcag21aa`.
 3. Lưu JSON vào `tests/evidence/accessibility/`, ghi rõ phiên bản axe, ngày, URL, viewport.
 
 **Dùng CLI (cần Chrome/Chromedriver):**
 
 ```bash
-npx -y @axe-core/cli https://rma-gray.vercel.app/ \
+npx -y @axe-core/cli https://rma-roan.vercel.app/ \
   --save tests/evidence/accessibility/axe_home.json -j --timeout 60
 ```
 

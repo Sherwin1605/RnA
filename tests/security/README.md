@@ -20,7 +20,7 @@
 ```bash
 python3 tests/security/security_audit.py
 # hoặc chỉ định địa chỉ
-BASE_URL=https://rma-gray.vercel.app/ python3 tests/security/security_audit.py
+BASE_URL=https://rma-roan.vercel.app/ python3 tests/security/security_audit.py
 ```
 
 Kết quả ghi vào `tests/evidence/security/security_report.json` và `.md`.

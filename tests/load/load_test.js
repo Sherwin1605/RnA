@@ -6,7 +6,7 @@ const autocannon = require('autocannon');
 const fs = require('fs');
 const path = require('path');
 
-const BASE = (process.env.BASE_URL || 'https://rma-gray.vercel.app/').replace(/\/$/, '');
+const BASE = (process.env.BASE_URL || 'https://rma-roan.vercel.app/').replace(/\/$/, '');
 const CONCURRENCY = Number(process.env.CONCURRENCY || 30);
 const DURATION = Number(process.env.DURATION || 90);
 const WARMUP = Number(process.env.WARMUP || 3);
