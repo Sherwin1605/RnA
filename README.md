@@ -38,7 +38,7 @@
 <p align="center">
   <img src="docs/screenshots/home.jpg" alt="Trang chủ R&A" width="90%" />
 </p>
-<p align="center"><sub>📸 <i>Trang chủ — hero toàn màn hình, thực đơn nổi bật, combo và lối tắt tới đặt bàn/tư vấn AI</i></sub></p>
+<p align="center"><sub>📸 <i>Trang chủ — ảnh bìa toàn màn hình, nút đặt bàn, ô hỏi AI và nút Trợ lý R&A</i></sub></p>
 
 ---
 
@@ -406,7 +406,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
   <img src="docs/screenshots/home.jpg" alt="Trang chủ" width="90%" />
 </p>
 <p align="center"><sub>
-  <i>Hero ảnh tràn viền, tiêu đề serif in hoa căn giữa, ô hỏi AI và các nút "Xem thực đơn", "Đặt bàn/tiệc"; header trắng cố định có tìm kiếm, cuộn xuống để xem món nổi bật và combo.</i>
+  <i>Ảnh bìa tràn viền, tiêu đề in hoa ở góc trái, nút "Đặt bàn" và ô hỏi AI; logo ở giữa đầu trang, hàng dưới là các nhóm món và ô tìm kiếm. Cuộn xuống để xem món nổi bật và combo.</i>
 </sub></p>
 </details>
 
@@ -417,7 +417,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
   <img src="docs/screenshots/menu.jpg" alt="Thực đơn" width="90%" />
 </p>
 <p align="center"><sub>
-  <i>100 món chia 5 nhóm, tìm theo tên, lọc theo mức giá và nhóm món, thẻ món có ảnh thật và giá.</i>
+  <i>Đầu trang nửa ảnh, nửa nội dung; 100 món chia 5 nhóm, tìm theo tên, lọc theo mức giá và nhóm món, các ô món vuông xếp sát nhau.</i>
 </sub></p>
 </details>
 
@@ -472,7 +472,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
   <img src="docs/screenshots/login.jpg" alt="Đăng nhập" width="90%" />
 </p>
 <p align="center"><sub>
-  <i>Khung hai cột: ảnh không gian nhà hàng bên trái, form đăng nhập (email/mật khẩu hoặc Google) bên phải.</i>
+  <i>Khung hai cột: ảnh phòng ăn bên trái, form đăng nhập (email/mật khẩu hoặc Google) trên nền xám nhạt bên phải.</i>
 </sub></p>
 </details>
 
