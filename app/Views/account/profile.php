@@ -3,11 +3,10 @@ $name = (string) ($user['full_name'] ?? '');
 $initial = mb_strtoupper(mb_substr(trim($name) !== '' ? trim($name) : 'K', 0, 1));
 $phone = (string) ($customer['phone'] ?? $user['phone'] ?? '');
 ?>
-<section class="section-ra section-ra--tight list-page">
+<section class="section-ra--grey list-page">
     <div class="container-ra">
         <div class="list-page__head">
             <div>
-                <span class="kicker"><span class="kicker-index">01</span>Tài khoản</span>
                 <h1 class="section-title">Hồ sơ của tôi</h1>
                 <p class="section-lead">Cập nhật thông tin liên hệ, đổi mật khẩu và xem nhanh đặt bàn, đơn hàng gần đây.</p>
             </div>

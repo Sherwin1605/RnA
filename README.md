@@ -370,7 +370,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 | Technology | Version | Purpose |
 |:---:|:---:|:---|
 | ![PHP Views](https://img.shields.io/badge/-PHP_Views_(SSR)-777BB4?style=flat-square&logo=php&logoColor=white) | 8.x | Giao diện render phía server |
-| ![CSS](https://img.shields.io/badge/-Design_tokens_CSS-1572B6?style=flat-square&logo=css3&logoColor=white) | — | `tokens.css`, `components.css`, `site.css`, `admin.css`, `theme-eva.css` (lớp giao diện đơn sắc chung) |
+| ![CSS](https://img.shields.io/badge/-Design_tokens_CSS-1572B6?style=flat-square&logo=css3&logoColor=white) | — | `tokens.css`, `components.css`, `site.css`, `admin.css`, `theme.css` (lớp giao diện chung cho trang khách và quản trị) |
 | ![JavaScript](https://img.shields.io/badge/-Vanilla_JS-F7DF1E?style=flat-square&logo=javascript&logoColor=black) | ES2020 | Bàn trống, chat AI, hiệu ứng cuộn (`motion.js`) |
 | ![Chart.js](https://img.shields.io/badge/-Chart.js-FF6384?style=flat-square&logo=chartdotjs&logoColor=white) | 4.x | Biểu đồ dashboard & báo cáo |
 | ![WebP](https://img.shields.io/badge/-WebP_images-5A0FC8?style=flat-square) | — | 112 ảnh món/combo, nguồn trong `CREDITS.md` |

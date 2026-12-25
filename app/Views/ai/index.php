@@ -17,7 +17,6 @@ $prompts = [
          data-login-url="<?= e(url('/login?next=/ai')) ?>"
          data-ai-page-url="<?= e(url('/ai')) ?>">
         <aside class="ai-side" aria-label="Hội thoại">
-            <span class="kicker"><span class="kicker-index">R&amp;A</span>Lễ tân &amp; Tư vấn ẩm thực</span>
             <h1 class="ai-side__title">Trợ lý R&amp;A</h1>
             <p class="text-muted-ra">Tư vấn thực đơn theo khẩu vị &amp; dị ứng, kiểm tra bàn trống theo thời gian thực, hỗ trợ đặt bàn và thanh toán cọc nhanh qua VietQR.</p>
             <div class="ai-cap-badges" aria-label="Hỗ trợ nhanh">

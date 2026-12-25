@@ -1,69 +1,69 @@
-/* R&A — design tokens. Mọi màu/khoảng cách/bo góc dùng biến ở đây. */
+/* R&A — design tokens. Mọi màu, cỡ chữ, khoảng cách dùng biến ở đây. */
 :root {
-    /* Màu nền & mực */
-    --paper: #f5eee2;
-    --paper-deep: #ece1d1;
-    --cream: #fbf6ec;
-    --white: #fffdf8;
-    --ink: #241b15;
-    --ink-soft: #4b3d33;
-    --muted: #6b5d52;          /* AA trên --paper (≈5.3:1) */
-    --line: #e2d5c3;
-    --line-strong: #cdbba4;
+    /* Màu nền & mực: trắng, đen và một tông be cho nền ảnh */
+    --paper: #ffffff;
+    --paper-deep: #e5e2dc;
+    --cream: #f2f2f2;
+    --white: #ffffff;
+    --ink: #202020;
+    --ink-soft: #404040;
+    --muted: #696969;          /* AA trên trắng (5.5:1) và trên --cream (4.9:1) */
+    --line: #e2e2e2;
+    --line-strong: #c4c4c4;
 
-    /* Thương hiệu */
-    --forest: #264336;         /* màu chính */
-    --forest-deep: #1b3027;
-    --forest-soft: #e3eae4;
-    --clay: #b9573c;           /* nhấn, giá */
-    --clay-dark: #97452f;      /* chữ đất nung trên nền sáng (AA) */
-    --clay-soft: #f6e3da;
-    --saffron: #d6a24f;
-    --saffron-soft: #f7ead2;
+    /* Màu nhấn đều quy về mực đen */
+    --forest: #202020;
+    --forest-deep: #000000;
+    --forest-soft: #f2f2f2;
+    --clay: #202020;
+    --clay-dark: #202020;
+    --clay-soft: #f2f2f2;
+    --saffron: #e5e2dc;
+    --saffron-soft: #f2f0ec;
 
     /* Trạng thái */
-    --ok: #2f6b4a;   --ok-soft: #e1efe6;
-    --warn: #8a5a12; --warn-soft: #f8ecd3;
-    --bad: #a23a2a;  --bad-soft: #f8e0da;
-    --info: #2d5670; --info-soft: #e0ebf2;
+    --ok: #2f6b4a;   --ok-soft: #e6f1ea;
+    --warn: #8a5a12; --warn-soft: #faf0dc;
+    --bad: #b3261e;  --bad-soft: #fbe9e7;
+    --info: #2d5670; --info-soft: #e6eef4;
 
-    /* Chữ */
-    --font-display: "Lora", Georgia, "Times New Roman", serif;
-    --font-body: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+    /* Chữ: một họ không chân duy nhất */
+    --font-body: "Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-display: var(--font-body);
     --fs-xs: 0.75rem;
-    --fs-sm: 0.875rem;
-    --fs-md: 1rem;
-    --fs-lg: 1.125rem;
-    --fs-xl: 1.375rem;
-    --fs-2xl: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem);
-    --fs-3xl: clamp(2.1rem, 1.4rem + 2.6vw, 3.5rem);
-    --fs-4xl: clamp(2.6rem, 1.6rem + 4.4vw, 5.5rem);
-    --tracking-kicker: 0.18em;
+    --fs-sm: 0.8125rem;
+    --fs-md: 0.875rem;
+    --fs-lg: 1rem;
+    --fs-xl: 1.125rem;
+    --fs-2xl: 1.375rem;
+    --fs-3xl: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+    --fs-4xl: clamp(1.75rem, 1.1rem + 2.2vw, 2.875rem);
+    --tracking-kicker: 0;
 
     /* Khoảng cách */
     --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
     --sp-6: 32px; --sp-7: 48px; --sp-8: 72px; --sp-9: 112px;
+    --gutter: clamp(16px, 3vw, 56px);
+    --tile-gap: 3px;
 
-    /* Bo góc & bóng */
-    --r-sm: 10px;
-    --r-md: 16px;
-    --r-lg: 24px;
-    --r-pill: 999px;
-    --shadow-sm: 0 1px 2px rgba(36, 27, 21, 0.06), 0 2px 8px rgba(36, 27, 21, 0.04);
-    --shadow-md: 0 12px 32px rgba(36, 27, 21, 0.10);
-    --shadow-lg: 0 24px 60px rgba(36, 27, 21, 0.16);
+    /* Góc vuông, không đổ bóng */
+    --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --r-pill: 0px;
+    --shadow-sm: none; --shadow-md: none;
+    --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.12);
 
     /* Bố cục & chuyển động */
     --container: 1240px;
-    --header-h: 76px;
+    --topbar-h: 32px;
+    --header-h: 121px;
     --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
-    --dur: 220ms;
-    --focus: 0 0 0 3px var(--saffron);
+    --dur: 200ms;
+    --focus: 0 0 0 2px #fff, 0 0 0 4px var(--ink);
 }
+@media (max-width: 1080px) { :root { --header-h: 65px; } }
 
 @media (prefers-reduced-motion: reduce) {
     :root { --dur: 0ms; }
-    *:not(.reveal):not(.sec-item):not(.ra-main), *::before, *::after {
+    *:not(.reveal):not(.ra-main), *::before, *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;

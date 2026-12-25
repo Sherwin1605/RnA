@@ -19,13 +19,12 @@ $defaultDate = date('H:i') >= '17:30' ? date('Y-m-d', strtotime('+1 day')) : dat
 <section class="page-hero page-hero--compact">
     <div class="page-hero__media"><img src="<?= asset('images/pages/booking-hero.webp') ?>" srcset="<?= asset('images/pages/booking-hero-m.webp') ?> 900w, <?= asset('images/pages/booking-hero.webp') ?> 1800w" sizes="100vw" alt="" width="1800" height="900" fetchpriority="high"></div>
     <div class="container-ra">
-        <span class="kicker kicker--light"><span class="kicker-index">01</span>Bàn thường · Tiệc/đoàn</span>
         <h1 class="page-title page-hero__title">Đặt bàn/tiệc</h1>
         <p class="page-hero__lead">Chọn ngày giờ và số khách, xem bàn còn trống rồi gửi yêu cầu. Nếu cần đặt cọc, số tiền hiện ngay ở phần Tóm tắt trước khi bạn gửi.</p>
     </div>
 </section>
 
-<section class="section-ra section-ra--tight">
+<section class="section-ra section-ra--tight section-ra--grey">
     <div class="container-ra booking-layout-ra">
         <form method="post" action="<?= url('/bookings') ?>" class="form-ra booking-form-ra" id="bookingForm" novalidate>
             <?= csrf_field() ?>

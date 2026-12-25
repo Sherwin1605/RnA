@@ -51,12 +51,12 @@ $loadCharts = in_array($adminActive, ['dashboard', 'reports'], true);
     <link rel="apple-touch-icon" href="<?= asset('images/apple-touch-icon.png') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Josefin+Sans:wght@300;400;600&family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="<?= asset('vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
     <link rel="stylesheet" href="<?= asset('css/tokens.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/admin.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/theme-eva.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/theme.css') ?>">
 </head>
 <body class="ra-body admin-body">
 <a class="skip-link" href="#admin-content">Chuyển đến nội dung</a>

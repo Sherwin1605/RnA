@@ -56,7 +56,6 @@
 .stat-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-4) var(--sp-5); display: grid; gap: 4px; }
 .stat-card__label { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .stat-card__value { font-family: var(--font-display); font-size: var(--fs-xl); color: var(--forest); font-weight: 600; line-height: 1.15; }
-.stat-card__hint { font-size: var(--fs-xs); color: var(--muted); }
 .thumb-sm { width: 48px; height: 48px; border-radius: var(--r-sm); object-fit: cover; background: var(--paper-deep); flex: none; }
 .dish-cell { display: flex; gap: var(--sp-3); align-items: center; }
 
@@ -86,8 +85,8 @@
 .admin-content .btn-sm { padding: 5px 12px; font-size: var(--fs-xs); }
 .admin-content .btn-app { background: var(--forest); border: 1px solid var(--forest); color: var(--white); }
 .admin-content .btn-app:hover { background: var(--forest-deep); color: var(--white); }
-.admin-content .btn-outline-app, .admin-content .btn-outline-secondary { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
-.admin-content .btn-outline-app:hover, .admin-content .btn-outline-secondary:hover { background: var(--white); border-color: var(--ink); color: var(--ink); }
+.admin-content .btn-outline-secondary { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
+.admin-content .btn-outline-secondary:hover { background: var(--white); border-color: var(--ink); color: var(--ink); }
 .admin-content .btn-outline-warning { background: transparent; border: 1px solid #d9b77a; color: var(--warn); }
 .admin-content .btn-outline-warning:hover { background: var(--warn-soft); color: var(--warn); }
 .admin-content .btn-outline-danger { background: transparent; border: 1px solid #e2a597; color: var(--bad); }
@@ -113,7 +112,6 @@
 .combo-item-row .field { gap: 0; }
 .combo-form__wide { grid-column: span 2; }
 @media (max-width: 720px) { .combo-form__wide { grid-column: auto; } .combo-item-row { grid-template-columns: minmax(0, 1fr) 76px auto; } }
-
 
 /* Admin HITL Approval Center & Contextual KB Dashboard */
 .admin-nav__badge {

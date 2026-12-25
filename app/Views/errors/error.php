@@ -11,7 +11,6 @@ $headings = [
     <div class="container-ra error-page__inner">
         <span class="error-page__code" aria-hidden="true"><?= $status ?></span>
         <div>
-            <span class="kicker"><span class="kicker-index"><?= $status ?></span>R&amp;A</span>
             <h1 class="section-title"><?= e($heading) ?></h1>
             <p class="section-lead"><?= e($message !== '' && $message !== 'Error' ? $message : $lead) ?></p>
             <div class="actions-ra">

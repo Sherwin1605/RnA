@@ -2,7 +2,6 @@
 use App\Core\Flash;
 
 $isHome = ($bodyClass ?? '') === 'home-lacaph';
-$headerVariant = 'solid'; // header luôn nền riêng, ảnh không chạy dưới header
 $pageTitle = isset($title) && $title !== '' ? $title . ' · R&A' : 'R&A | Nhà hàng Việt: thực đơn, đặt bàn và combo tiệc';
 ?>
 <!doctype html>
@@ -18,12 +17,12 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · R&A' : 'R&A | Nhà h
     <link rel="apple-touch-icon" href="<?= asset('images/apple-touch-icon.png') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Josefin+Sans:wght@300;400;600&family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="<?= asset('vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
     <link rel="stylesheet" href="<?= asset('css/tokens.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/site.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/theme-eva.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/theme.css') ?>">
 </head>
 <body class="ra-body<?= $isHome ? ' is-home' : '' ?> <?= e($bodyClass ?? '') ?>">
 <a class="skip-link" href="#content">Chuyển đến nội dung</a>
@@ -74,9 +73,6 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · R&A' : 'R&A | Nhà h
 <script>if (window.lucide) lucide.createIcons();</script>
 <script src="<?= asset('js/header.js') ?>"></script>
 <script src="<?= asset('js/motion.js') ?>"></script>
-<?php if ($isHome): ?>
-<script src="<?= asset('js/home-scroll.js') ?>"></script>
-<?php endif; ?>
 <?php if (!empty($loadCharts)): ?>
 <script src="<?= asset('vendor/chartjs/chart.umd.min.js') ?>"></script>
 <?php endif; ?>

@@ -5,7 +5,6 @@ $segmentFilter = $segmentFilter ?? '';
 <section class="page-hero">
     <div class="page-hero__media"><img src="<?= asset('images/pages/combo-hero.webp') ?>" srcset="<?= asset('images/pages/combo-hero-m.webp') ?> 900w, <?= asset('images/pages/combo-hero.webp') ?> 1800w" sizes="100vw" alt="" width="1800" height="900" fetchpriority="high"></div>
     <div class="container-ra">
-        <span class="kicker kicker--light"><span class="kicker-index">01</span>Combo bàn &amp; tiệc</span>
         <h1 class="page-title page-hero__title"><?= count($combos) ?> combo cho mọi dịp</h1>
         <p class="page-hero__lead">Món đã chọn sẵn từ thực đơn, ghi rõ thành phần và số khách phù hợp. Giá là giá trọn combo, không phải giá mỗi người.</p>
     </div>
@@ -23,6 +22,7 @@ $segmentFilter = $segmentFilter ?? '';
         <?php if ($combos === []): ?>
             <div class="panel-ra empty-state"><i data-lucide="utensils" aria-hidden="true"></i><h2>Chưa có combo để hiển thị</h2></div>
         <?php else: ?>
+            </div>
             <div class="combo-grid">
                 <?php foreach ($combos as $combo): ?>
                     <?php $parts = $itemsByCombo[(int) $combo['id']] ?? []; $segment = (string) ($combo['segment'] ?? 'medium'); ?>
@@ -60,6 +60,7 @@ $segmentFilter = $segmentFilter ?? '';
                     </article>
                 <?php endforeach; ?>
             </div>
+            <div class="container-ra">
         <?php endif; ?>
     </div>
 </section>

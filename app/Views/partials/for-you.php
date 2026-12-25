@@ -29,11 +29,8 @@ $aiPrompt = 'Gợi ý giúp mình vài món mới hợp khẩu vị'
 <div class="for-you for-you--<?= e($forYouVariant) ?>">
     <div class="for-you__head">
         <div>
-            <?php if ($forYouVariant === 'menu'): ?>
-                <span class="kicker"><span class="kicker-index">★</span>Dành riêng cho bạn</span>
-            <?php endif; ?>
             <h2 class="for-you__title">
-                <?= $personal['has_history'] ? 'Chào ' . e($firstName) . ', đây là khẩu vị của bạn.' : 'Chào ' . e($firstName) . ', cùng tìm món hợp vị nhé.' ?>
+                <?= $personal['has_history'] ? 'Chào ' . e($firstName) . ', đây là khẩu vị của bạn' : 'Chào ' . e($firstName) . ', cùng tìm món hợp vị nhé' ?>
             </h2>
             <?php if ($personal['has_history']): ?>
                 <p class="for-you__lead">

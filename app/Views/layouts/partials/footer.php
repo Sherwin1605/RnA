@@ -5,7 +5,7 @@
                 <img src="<?= asset('images/logo-full.png') ?>" alt="Logo R&amp;A Vietnamese Cuisine" width="140" height="140" loading="lazy">
             </a>
             <p>Một góc ấm cho bữa cơm gia đình, những món Việt quen thuộc và thời gian ngồi lại cùng nhau.</p>
-            <a class="btn-ra btn-ra--on-image btn-ra--sm" href="<?= url('/bookings/create') ?>">Đặt bàn ngay</a>
+            <a class="btn-ra" href="<?= url('/bookings/create') ?>">Đặt bàn</a>
         </div>
         <nav class="ra-footer__col" aria-label="Khám phá">
             <h2 class="ra-footer__heading">Khám phá</h2>
@@ -25,10 +25,10 @@
         </nav>
         <div class="ra-footer__col">
             <h2 class="ra-footer__heading">Ghé R&amp;A</h2>
-            <p><i data-lucide="map-pin" aria-hidden="true"></i> Số 1 Đường Minh Hoạ, TP. Thái Nguyên</p>
-            <p><i data-lucide="clock" aria-hidden="true"></i> 10:00 – 22:00 mỗi ngày</p>
-            <p><i data-lucide="phone" aria-hidden="true"></i> <a href="tel:+84000000000">000 000 0000</a></p>
-            <p><i data-lucide="mail" aria-hidden="true"></i> <a href="mailto:hello@ra.example">hello@ra.example</a></p>
+            <p>Số 1 Đường Minh Hoạ, TP. Thái Nguyên</p>
+            <p>10:00 – 22:00 mỗi ngày</p>
+            <p><a href="tel:+84000000000">000 000 0000</a></p>
+            <p><a href="mailto:hello@ra.example">hello@ra.example</a></p>
         </div>
     </div>
     <div class="container-ra ra-footer__bottom">

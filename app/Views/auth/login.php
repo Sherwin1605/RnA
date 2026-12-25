@@ -1,4 +1,3 @@
-<span class="kicker"><span class="kicker-index">01</span>Tài khoản</span>
 <h1 class="auth-title">Đăng nhập</h1>
 <p class="auth-lead">Đăng nhập để đặt bàn, theo dõi đơn và trò chuyện với trợ lý AI.</p>
 <form method="post" action="<?= url('/login') ?>" class="form-ra" novalidate>

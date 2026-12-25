@@ -1,4 +1,3 @@
-<span class="kicker"><span class="kicker-index">01</span>Tài khoản mới</span>
 <h1 class="auth-title">Đăng ký khách hàng</h1>
 <p class="auth-lead">Tạo tài khoản để lưu lịch sử đặt bàn, đặt cọc và hội thoại tư vấn.</p>
 <form method="post" action="<?= url('/register') ?>" class="form-ra" novalidate>

@@ -335,8 +335,8 @@ check('TCX-33', 'SEO', 'Trang đăng nhập, kết quả tìm kiếm và trang l
     $noindex('/login') && $noindex('/menu?q=pho') && $noindex('/khong-ton-tai') && !$noindex('/') && !$noindex('/menu') && !$noindex($pretty), '');
 preg_match('#<section class="home-section home-hero.*?</section>#s', $homePage['raw'], $hero);
 check('TCX-34', 'Trang chủ', 'Màn hình đầu chỉ có một ô hỏi AI và một nút Đặt bàn; tối đa 4 phần', '1 ô, 1 nút, <= 4 phần',
-    substr_count($hero[0] ?? '', 'data-hero-ai-form') === 1 && substr_count($hero[0] ?? '', '/bookings/create') === 1 && !str_contains($hero[0] ?? '', '/ai"') && substr_count($homePage['raw'], ' data-section') <= 4,
-    substr_count($homePage['raw'], ' data-section') . ' phần');
+    substr_count($hero[0] ?? '', 'data-hero-ai-form') === 1 && substr_count($hero[0] ?? '', '/bookings/create') === 1 && !str_contains($hero[0] ?? '', '/ai"') && substr_count($homePage['raw'], '<section class="home-section') <= 4,
+    substr_count($homePage['raw'], '<section class="home-section') . ' phần');
 
 // TCX-35..38: khách xem bàn trống trước khi đăng nhập, ký hiệu tiền, biểu tượng, chữ trang chủ
 $guest = (string) tempnam(sys_get_temp_dir(), 'tcx');
@@ -371,5 +371,15 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . 
 }
 $missingIcons = array_filter(array_unique($used), static fn (string $n): bool => !str_contains($iconFile, '"' . $n . '":'));
 check('TCX-38', 'Giao diện', 'Bộ biểu tượng rút gọn có đủ mọi biểu tượng đang dùng', 'không thiếu, dưới 40 KB', count($used) > 30 && $missingIcons === [] && strlen($iconFile) < 40960, implode(', ', $missingIcons));
+
+// TCX-39: trang khách và trang quản trị dùng chung một lớp giao diện, một phông chữ
+$adminHome = page('/admin', $admin['jar']);
+$sameLook = static fn (string $html): bool => str_contains($html, 'css/theme.css') && str_contains($html, 'family=Montserrat') && !preg_match('/Cormorant|Josefin|theme-eva/', $html);
+$headerHtml = strstr($homePage['raw'], '<header class="ra-header"') ?: '';
+$headerHtml = substr($headerHtml, 0, (int) strpos($headerHtml, '</header>'));
+check('TCX-39', 'Giao diện', 'Trang khách và quản trị chung lớp giao diện; đầu trang có nhóm món, tìm kiếm và đặt bàn', 'cùng theme.css và phông chữ',
+    $sameLook($homePage['raw']) && $sameLook($adminHome['raw']) && preg_match_all('#/menu\?category=\d+#', $headerHtml) >= 5
+    && str_contains($headerHtml, 'id="raFindInput"') && str_contains($headerHtml, '/bookings/create'),
+    'admin=' . $adminHome['code']);
 
 exit(finish_summary());

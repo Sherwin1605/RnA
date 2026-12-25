@@ -1,8 +1,12 @@
 <?php
 $name = (string) ($item['name'] ?? '');
 ?>
-<section class="section-ra dish-detail">
-    <div class="container-ra">
+<section class="dish-detail">
+        <div class="dish-detail__grid">
+            <div class="dish-detail__media">
+                <img src="<?= e(dish_image($item['image_path'] ?? null)) ?>" alt="Món <?= e($name) ?>" width="800" height="600">
+            </div>
+            <div class="dish-detail__body">
         <nav class="dish-detail__crumbs" aria-label="Đường dẫn">
             <a href="<?= url('/menu') ?>">Thực đơn</a>
             <i data-lucide="chevron-right" aria-hidden="true"></i>
@@ -12,13 +16,6 @@ $name = (string) ($item['name'] ?? '');
             <?php endif; ?>
             <span aria-current="page"><?= e($name) ?></span>
         </nav>
-
-        <div class="dish-detail__grid">
-            <div class="dish-detail__media">
-                <img src="<?= e(dish_image($item['image_path'] ?? null)) ?>" alt="Món <?= e($name) ?>" width="800" height="600">
-            </div>
-            <div class="dish-detail__body">
-                <span class="kicker"><span class="kicker-index"><?= sprintf('%03d', (int) $item['id']) ?></span><?= e((string) ($item['category_name'] ?? 'Món')) ?></span>
                 <h1 class="section-title"><?= e($name) ?></h1>
                 <p class="section-lead"><?= e((string) ($item['description'] ?? '')) ?></p>
                 <div class="dish-detail__facts">
@@ -47,26 +44,26 @@ $name = (string) ($item['name'] ?? '');
                 </div>
             </div>
         </div>
-    </div>
 </section>
 
-<section class="section-ra section-ra--cream related-dishes">
+<section class="section-ra related-dishes">
     <div class="container-ra">
         <div class="home-head">
             <div>
-                <span class="kicker"><span class="kicker-index">+</span>Cùng nhóm món</span>
                 <h2 class="section-title">Có thể bạn cũng thích</h2>
             </div>
-            <a class="btn-ra btn-ra--outline" href="<?= url('/menu' . (!empty($item['category_id']) ? '?category=' . (int) $item['category_id'] : '')) ?>">Xem cả nhóm <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+            <a class="link-line" href="<?= url('/menu' . (!empty($item['category_id']) ? '?category=' . (int) $item['category_id'] : '')) ?>">Xem cả nhóm</a>
         </div>
         <?php if ($related === []): ?>
             <p class="text-muted-ra">Chưa có món tương tự.</p>
         <?php else: ?>
+            </div>
             <div class="dish-grid home-menu__grid">
                 <?php foreach ($related as $item): ?>
                     <?php require __DIR__ . '/../partials/dish-card.php'; ?>
                 <?php endforeach; ?>
             </div>
+            <div class="container-ra">
         <?php endif; ?>
     </div>
 </section>

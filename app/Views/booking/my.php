@@ -1,8 +1,7 @@
-<section class="section-ra section-ra--tight list-page">
+<section class="section-ra--grey list-page">
     <div class="container-ra">
         <div class="list-page__head">
             <div>
-                <span class="kicker"><span class="kicker-index">01</span>Tài khoản</span>
                 <h1 class="section-title">Đặt bàn/tiệc của tôi</h1>
                 <p class="section-lead">Theo dõi trạng thái, thanh toán cọc và hủy yêu cầu khi còn chờ hoặc đã xác nhận.</p>
             </div>

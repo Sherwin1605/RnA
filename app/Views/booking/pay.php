@@ -7,11 +7,10 @@ $outcomeText = [
     'cancel' => ['warn', 'Bạn đã hủy giao dịch. Đơn đặt vẫn được giữ, bạn có thể thanh toán lại bất cứ lúc nào.'],
 ];
 ?>
-<section class="section-ra section-ra--tight list-page">
+<section class="section-ra--grey list-page">
     <div class="container-ra">
         <div class="list-page__head">
             <div>
-                <span class="kicker"><span class="kicker-index">02</span>Xác nhận đặt chỗ</span>
                 <h1 class="section-title">Đặt cọc cho đơn <?= e((string) $r['code']) ?></h1>
                 <p class="section-lead">Kiểm tra lại thông tin rồi thanh toán cọc để giữ bàn cho buổi tiệc.</p>
             </div>

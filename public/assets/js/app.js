@@ -227,7 +227,7 @@
             const values = window.appCharts.revenueByMonth.map(function (row) { return Number(row.revenue) || 0; });
             new Chart(revenue, {
                 type: 'line',
-                data: { labels: labels, datasets: [{ label: 'Doanh thu (₫)', data: values, borderColor: '#1a1a1a', backgroundColor: 'rgba(26,26,26,0.06)', pointBackgroundColor: '#8a6a4f', fill: true, tension: 0.3 }] },
+                data: { labels: labels, datasets: [{ label: 'Doanh thu (₫)', data: values, borderColor: '#202020', backgroundColor: 'rgba(32,32,32,0.06)', pointBackgroundColor: '#8c8577', fill: true, tension: 0.3 }] },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
             });
         }
@@ -237,7 +237,7 @@
                 type: 'doughnut',
                 data: {
                     labels: window.appCharts.bookingsByStatus.map(function (row) { return ({pending:'Chờ xác nhận',confirmed:'Đã xác nhận',seated:'Đã nhận bàn',completed:'Hoàn thành',cancelled:'Đã hủy',no_show:'Không đến'})[row.status] || row.status; }),
-                    datasets: [{ data: window.appCharts.bookingsByStatus.map(function (row) { return Number(row.total); }), backgroundColor: ['#1a1a1a', '#8a6a4f', '#c9b79c', '#6b6b6b', '#d9d4cc', '#3d3d3d'] }],
+                    datasets: [{ data: window.appCharts.bookingsByStatus.map(function (row) { return Number(row.total); }), backgroundColor: ['#202020', '#8c8577', '#c9c3b6', '#6b6b6b', '#e5e2dc', '#3d3d3d'] }],
                 },
                 options: { responsive: true, maintainAspectRatio: false },
             });

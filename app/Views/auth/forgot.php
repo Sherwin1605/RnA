@@ -1,4 +1,3 @@
-<span class="kicker"><span class="kicker-index">03</span>Tài khoản</span>
 <h1 class="auth-title">Quên mật khẩu</h1>
 <?php if ($mailReady): ?>
 <p class="auth-lead">Nhập email đã đăng ký. Chúng tôi gửi liên kết để bạn chọn mật khẩu mới.</p>

@@ -7,10 +7,6 @@ ob_start();
 <section class="auth-split">
     <div class="auth-split__media">
         <img src="<?= asset(is_file(ROOT . '/public/assets/' . $authImage) ? $authImage : 'images/pages/story.webp') ?>" alt="" width="1200" height="1500">
-        <div class="auth-split__quote">
-            <span class="kicker kicker--light"><span class="kicker-index">R&amp;A</span>Bữa cơm Việt</span>
-            <p>“Món ngon nhất là món được ăn cùng người thương.”</p>
-        </div>
     </div>
     <div class="auth-split__panel">
         <div class="auth-split__inner">

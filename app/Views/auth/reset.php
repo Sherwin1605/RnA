@@ -1,4 +1,3 @@
-<span class="kicker"><span class="kicker-index">03</span>Tài khoản</span>
 <h1 class="auth-title">Đặt lại mật khẩu</h1>
 <?php if ($valid): ?>
 <p class="auth-lead">Chọn mật khẩu mới có ít nhất 8 ký tự. Các thiết bị đang đăng nhập sẽ được đăng xuất.</p>

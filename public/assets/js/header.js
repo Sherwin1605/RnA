@@ -1,4 +1,4 @@
-// Header R&A: menu thả xuống, ô tìm kiếm, menu di động, đổi nền khi cuộn, thông báo nổi.
+// Header R&A: menu thả xuống, ô tìm kiếm, menu di động, thông báo nổi.
 (function () {
     'use strict';
     var header = document.getElementById('raHeader');
@@ -66,12 +66,6 @@
         if (mobile && !mobile.hidden) { togglePanel(menuToggle, mobile); menuToggle.focus(); return; }
         if (searchPanel && !searchPanel.hidden) { togglePanel(searchToggle, searchPanel); searchToggle.focus(); }
     });
-
-    function onScroll() { header.classList.toggle('is-scrolled', window.scrollY > 24); }
-    if (header.getAttribute('data-variant') === 'overlay') {
-        onScroll();
-        window.addEventListener('scroll', onScroll, { passive: true });
-    }
 
     // Điện thoại: nút trợ lý AI ẩn khi kéo xuống xem món, hiện lại khi kéo lên.
     var aiFab = document.getElementById('aiFabBtn');

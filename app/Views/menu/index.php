@@ -19,7 +19,6 @@ $priceOptions = [50000 => 'Dưới 50.000 ₫', 100000 => 'Dưới 100.000 ₫',
 <section class="page-hero">
     <div class="page-hero__media"><img src="<?= asset('images/pages/menu-hero.webp') ?>" srcset="<?= asset('images/pages/menu-hero-m.webp') ?> 900w, <?= asset('images/pages/menu-hero.webp') ?> 1800w" sizes="100vw" alt="" width="1800" height="900" fetchpriority="high"></div>
     <div class="container-ra">
-        <span class="kicker kicker--light"><span class="kicker-index">01</span>Thực đơn</span>
         <h1 class="page-hero__title"><?= e($heading) ?></h1>
         <p class="page-hero__lead">Món nước, món chính, lẩu nướng, tráng miệng và đồ uống. Món nào cũng có mô tả, thời gian chế biến và giá rõ ràng.</p>
         <div class="page-hero__meta">
@@ -66,7 +65,7 @@ $priceOptions = [50000 => 'Dưới 50.000 ₫', 100000 => 'Dưới 100.000 ₫',
             </div>
         </form>
 
-        <nav class="chips-ra menu-chips" aria-label="Nhóm món">
+        <nav class="chips-ra menu-chips menu-chips--groups" aria-label="Nhóm món">
             <a class="chip-ra <?= (int) $filters['category'] === 0 ? 'is-active' : '' ?>" href="<?= e($query(['category' => null, 'page' => null])) ?>" <?= (int) $filters['category'] === 0 ? 'aria-current="true"' : '' ?>>Tất cả</a>
             <?php foreach ($categories as $category): ?>
                 <?php $isOn = (int) $filters['category'] === (int) $category['id']; ?>
@@ -95,11 +94,13 @@ $priceOptions = [50000 => 'Dưới 50.000 ₫', 100000 => 'Dưới 100.000 ₫',
                 </div>
             </div>
         <?php else: ?>
+            </div>
             <div class="dish-grid">
                 <?php foreach ($items as $item): ?>
                     <?php $cardHeading = 'h2'; require __DIR__ . '/../partials/dish-card.php'; ?>
                 <?php endforeach; ?>
             </div>
+            <div class="container-ra">
         <?php endif; ?>
 
         <?php if ($pages > 1): ?>
@@ -121,7 +122,6 @@ $priceOptions = [50000 => 'Dưới 50.000 ₫', 100000 => 'Dưới 100.000 ₫',
 <section class="section-ra section-ra--forest menu-cta">
     <div class="container-ra menu-cta__inner">
         <div>
-            <span class="kicker kicker--light"><span class="kicker-index">02</span>Chưa chọn được?</span>
             <h2 class="section-title">Để AI gợi ý theo số khách và ngân sách.</h2>
         </div>
         <div class="actions-ra">
