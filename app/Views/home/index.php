@@ -9,7 +9,7 @@ $hasPersonal = !empty($personal) && !empty($me);
     <div class="home-hero__media">
         <picture>
             <source media="(max-width: 767px)" srcset="<?= asset('images/pages/hero-m.webp') ?>">
-            <img src="<?= asset('images/pages/hero.webp') ?>" alt="Mâm cơm Việt trải trên chiếu: gà luộc, bún, dưa góp, rau sống, bánh chưng và bát nước chấm" width="1800" height="1100" fetchpriority="high">
+            <img src="<?= asset('images/pages/hero.webp') ?>" alt="Mẹt bánh Huế trên lá chuối: bảy đĩa sứ men lam bày bánh mặn, tôm cháy và rau thơm" width="1800" height="1100" fetchpriority="high">
         </picture>
     </div>
     <div class="container-ra home-hero__inner">
@@ -79,7 +79,7 @@ $hasPersonal = !empty($personal) && !empty($me);
 <section class="home-section home-split" id="visit">
     <div class="home-split__grid">
         <div class="home-split__media">
-            <img class="home-split__img-main" src="<?= asset('images/pages/story.webp') ?>" srcset="<?= asset('images/pages/story-m.webp') ?> 900w, <?= asset('images/pages/story.webp') ?> 1400w" sizes="(max-width: 991px) 100vw, 50vw" alt="Gian phòng tường vàng với bàn gỗ dài và đèn lồng vải" width="1400" height="1050" loading="lazy">
+            <img class="home-split__img-main" src="<?= asset('images/pages/story.webp') ?>" srcset="<?= asset('images/pages/story-m.webp') ?> 900w, <?= asset('images/pages/story.webp') ?> 1400w" sizes="(max-width: 991px) 100vw, 50vw" alt="Phòng ăn tường trắng viền đen, tranh chim hạc, ghế mây và sàn gạch đen trắng" width="1400" height="1050" loading="lazy">
         </div>
         <div class="home-split__copy">
             <h2 class="section-title">Giữ vị quen,<br>làm kỹ từng món</h2>
