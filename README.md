@@ -8,7 +8,7 @@
 </h1>
 
 <p align="center">
-  <em>Đặt bàn/đặt tiệc trực tuyến, đặt cọc qua mã VietQR (SePay), quản trị thực đơn, đơn hàng, tồn kho và trợ lý AI gợi ý món bằng Google Gemini — PHP MVC + FastAPI + PostgreSQL, triển khai trên Vercel</em>
+  <em>Đặt bàn/đặt tiệc trực tuyến, đặt cọc qua mã VietQR (SePay), quản trị thực đơn, đơn hàng, tồn kho và trợ lý AI gợi ý món bằng DeepSeek/Gemini — PHP MVC + FastAPI + PostgreSQL, triển khai trên Vercel</em>
 </p>
 
 <p align="center">
@@ -20,11 +20,12 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Phiên_bản-1.0.0-1B4332?style=flat-square" alt="Phiên bản 1.0.0" />
   <img src="https://img.shields.io/badge/PHP-8.2+-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP 8.2+" />
   <img src="https://img.shields.io/badge/PostgreSQL-16%2F17-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/Google_Gemini-AI-4285F4?style=flat-square&logo=google&logoColor=white" alt="Gemini AI" />
+  <img src="https://img.shields.io/badge/DeepSeek_%7C_Gemini-AI-4285F4?style=flat-square" alt="DeepSeek và Gemini" />
   <img src="https://img.shields.io/badge/SePay-VietQR-00A86B?style=flat-square" alt="SePay VietQR" />
   <img src="https://img.shields.io/badge/Chart.js-FF6384?style=flat-square&logo=chartdotjs&logoColor=white" alt="Chart.js" />
   <img src="https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
@@ -104,7 +105,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 <td>🚫</td>
 <td>Khách không biết gọi món gì cho đủ người, vừa túi tiền</td>
 <td>🤖</td>
-<td>AI tư vấn thực đơn (Gemini + RAG) theo số khách, ngân sách, kiêng cữ</td>
+<td>AI tư vấn thực đơn (DeepSeek/Gemini + RAG) theo số khách, ngân sách, kiêng cữ</td>
 </tr>
 <tr>
 <td>🚫</td>
@@ -165,7 +166,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 - **Hỏi bằng tiếng Việt tự nhiên** — Một ô nhập, không cần điền biểu mẫu
 - **Tự hiểu ngữ cảnh** — Đọc số khách, ngân sách, kiêng cữ từ câu hỏi và các lượt trước
 - **RAG** — Truy xuất món từ knowledge base bằng Voyage embeddings (`voyage-4-lite`)
-- **Mô hình dự phòng** — `GEMINI_MODEL` → `GEMINI_FALLBACK_MODEL` → rule-based
+- **Mô hình dự phòng** — `DEEPSEEK_MODEL` (nếu có khoá) → `GEMINI_MODEL` → `GEMINI_FALLBACK_MODEL` → rule-based
 - **Lịch sử hội thoại** — Lưu trong `ai_conversations` / `ai_messages`
 
 </td>
@@ -271,7 +272,9 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 
 | Biến | Mặc định | Vai trò |
 |:-----|:--------:|:--------|
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Mô hình chính cho Agentic Function Calling và Contextualizer |
+| `DEEPSEEK_API_KEY` | — | Có khoá thì DeepSeek được ưu tiên; bỏ trống thì dùng Gemini |
+| `DEEPSEEK_MODEL` | `deepseek-chat` | Mô hình DeepSeek dùng cho hội thoại |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Mô hình Gemini chính cho Agentic Function Calling và Contextualizer |
 | `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash` | Dùng khi mô hình chính lỗi |
 | `VOYAGE_API_KEY` | — | Khoá API Voyage AI cho embedding (bắt buộc để dùng vector; thiếu thì chỉ dùng BM25/từ khoá) |
 | `VOYAGE_MAX_BATCH_TOKENS` | `6000` | Số token ước tính tối đa mỗi request Voyage (tài khoản chưa thêm thẻ: 3 request + 10K token mỗi phút; mỗi lần đồng bộ nhúng tiếp phần còn thiếu) |
@@ -322,12 +325,12 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 │            │                  │         ┌──────────────────────────┐    │
 │            │                  │         │ backend — FastAPI (sin1) │    │
 │            │                  │         │ /api/ai/recommend        │    │
-│            │                  │         │ rag.py + knowledge.json  │───►│── Google Gemini API
+│            │                  │         │ rag.py + knowledge.json  │───►│── DeepSeek / Gemini
 │            │                  │         └──────────────────────────┘    │
 └────────────┼──────────────────┼─────────────────────────────────────────┘
              ▼                  ▼
 ┌─────────────────────────────────────────┐      ┌─────────────────────────┐
-│  PostgreSQL 16/17 (Aiven) — 31 bảng     │      │  SePay                  │
+│  PostgreSQL 16/17 (Aiven) — 38 bảng     │      │  SePay                  │
 │  users · roles · menu_items · combos    │◄─────│  webhook IPN khi có     │
 │  reservations · orders · invoices       │      │  tiền vào tài khoản     │
 │  payments · ingredients · stock_moves   │      │  (VietQR)               │
@@ -364,10 +367,11 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 
 | Công nghệ | Vai trò |
 |:---:|:---|
+| ![DeepSeek](https://img.shields.io/badge/-DeepSeek_Chat-4D6BFE?style=flat-square) | Mô hình hội thoại được ưu tiên khi có `DEEPSEEK_API_KEY` |
 | ![Gemini](https://img.shields.io/badge/-Google_Gemini_3.5_Flash-4285F4?style=flat-square&logo=google&logoColor=white) | Sinh gợi ý thực đơn bằng tiếng Việt |
 | ![Embeddings](https://img.shields.io/badge/-Voyage_AI_voyage--4--lite-1F2937?style=flat-square) | Vector hoá món ăn cho RAG |
 | ![FastAPI](https://img.shields.io/badge/-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) | Dịch vụ AI riêng, chỉ PHP gọi được (token nội bộ) |
-| ![RAG](https://img.shields.io/badge/-RAG_+_Rule--based-FF6B6B?style=flat-square) | Truy xuất món liên quan, fallback khi không có Gemini |
+| ![RAG](https://img.shields.io/badge/-RAG_+_Rule--based-FF6B6B?style=flat-square) | Truy xuất món liên quan, dự phòng khi không gọi được mô hình |
 
 ### 🎨 Giao diện (Frontend)
 
@@ -547,7 +551,7 @@ Phía quản trị có bảng điều khiển doanh thu, quản lý thực đơn
 | **Composer** | ≥ 2.x | Cài thư viện PHP |
 | **PostgreSQL** | 16 / 17 | Database `restaurant_management_ai` |
 | **Python** | ≥ 3.11 | Cho dịch vụ AI và `database/seed.py` (`psycopg[binary]`, `bcrypt`) |
-| **Gemini API key** | — | Tuỳ chọn; không có thì AI chạy rule-based |
+| **DeepSeek hoặc Gemini API key** | — | Tuỳ chọn; không có thì AI chạy rule-based |
 | **SePay** | — | Tuỳ chọn; API key webhook ngân hàng (`SEPAY_WEBHOOK_SECRET`) |
 
 ### ⚙️ Các bước cài đặt
@@ -593,6 +597,10 @@ DB_PASS=...
 # Dịch vụ AI (FastAPI)
 AI_BASE_URL=http://127.0.0.1:8001
 AI_INTERNAL_TOKEN=change-me-internal-token
+
+# DeepSeek (tuỳ chọn, được ưu tiên nếu có khoá)
+DEEPSEEK_API_KEY=
+DEEPSEEK_MODEL=deepseek-chat
 
 # Google Gemini (tuỳ chọn)
 GEMINI_API_KEY=your-gemini-api-key
@@ -678,7 +686,7 @@ RnA/
 │
 ├── 🤖 backend/                           # FastAPI AI service
 │   ├── api/main.py                       # /api/health, /api/ai/recommend, /api/ai/chat, ...
-│   ├── ai_service.py                     # Gọi Gemini, phân tích ngữ cảnh, phương án dự phòng
+│   ├── ai_service.py                     # Gọi DeepSeek/Gemini, phân tích ngữ cảnh, phương án dự phòng
 │   ├── harness.py · harness_tools.py     # Agentic AI Harness và các công cụ (tool calling)
 │   ├── guardrails.py                     # Guardrails chống prompt injection, quy tắc HITL
 │   ├── hybrid_rag.py · contextualizer.py # Contextual Hybrid RAG (BM25 + vector + RRF)
@@ -764,7 +772,7 @@ GET    /api/orders/{id}                    # Chi tiết đơn
 ```http
 POST   /api/ai/recommend                   # Hỏi AI (cần đăng nhập)
 GET    /api/ai/history                     # Lịch sử hội thoại
-GET    /api/ai/status                      # Trạng thái cấu hình (?probe=1 gọi Gemini thật)
+GET    /api/ai/status                      # Trạng thái cấu hình (?probe=1 gọi mô hình thật)
 ```
 
 **Ví dụ yêu cầu:**
@@ -775,7 +783,7 @@ GET    /api/ai/status                      # Trạng thái cấu hình (?probe=1
 }
 ```
 
-Phản hồi gồm `answer`, danh sách món gợi ý và `fallback_reason` khi không dùng được Gemini.
+Phản hồi gồm `answer`, danh sách món gợi ý và `fallback_reason` khi không gọi được mô hình.
 </details>
 
 <details>
@@ -842,7 +850,7 @@ Bản chạy thật được triển khai trên **Vercel Services** (một proje
 | `app` | Container `Dockerfile.vercel` (FrankenPHP, PHP 8.4) | Nhận toàn bộ request, binding `AI_BASE_URL` tới `backend` |
 | `backend` | FastAPI, region `sin1` | Private, chỉ `app` gọi được bằng `AI_INTERNAL_TOKEN` |
 
-**Biến môi trường cần đặt trên Vercel:** `DATABASE_URL`, `AI_INTERNAL_TOKEN` (giống nhau ở cả hai service), `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `VOYAGE_API_KEY`, `SEPAY_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Tuỳ chọn: `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` (gửi email đặt lại mật khẩu), `ORDER_VAT_PERCENT`. Sau khi đổi biến cần deploy lại.
+**Biến môi trường cần đặt trên Vercel:** `DATABASE_URL`, `AI_INTERNAL_TOKEN` (giống nhau ở cả hai service), `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `VOYAGE_API_KEY`, `SEPAY_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Tuỳ chọn: `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` (gửi email đặt lại mật khẩu), `ORDER_VAT_PERCENT`. Sau khi đổi biến cần deploy lại.
 
 > ℹ️ Tự động deploy khi push đã được tắt (`git.deploymentEnabled = false`); triển khai thủ công bằng `vercel --prod` hoặc nút Redeploy.
 
@@ -863,6 +871,16 @@ node tools/screenshots.js out/ / /menu /combos   # Chụp 1440×900 và 390×844
 
 Kiểm tra accessibility bằng `tools/axe.js` (axe-core qua Playwright).
 
+| Bộ kiểm thử | Kết quả |
+|:------------|:-------:|
+| Chức năng gốc (TC) | 24/24 |
+| Bổ sung (TCX) | 39/39 |
+| An toàn đặt bàn, cọc, phân quyền (TCS) | 40/40 |
+| Tạo đơn, tải ảnh, đăng nhập (TCO) | 30/30 |
+| Dịch vụ AI (pytest) | 94/96 |
+
+> Chạy ngày 25/12/2026 trên máy thử không cài pgvector; 2 ca pytest chưa đạt cần pgvector.
+
 Kết quả kiểm thử tải, bảo mật và accessibility: xem [`tests/README.md`](tests/README.md).
 
 ---
@@ -872,7 +890,7 @@ Kết quả kiểm thử tải, bảo mật và accessibility: xem [`tests/READM
 - [x] 🍲 Thực đơn 100 món + 12 combo có ảnh thật
 - [x] 📅 Đặt bàn / đặt tiệc với kiểm tra bàn trống
 - [x] 💳 Đặt cọc VietQR + webhook SePay tự đối soát
-- [x] 🧠 AI tư vấn thực đơn (Gemini + RAG + phương án dự phòng)
+- [x] 🧠 AI tư vấn thực đơn (DeepSeek/Gemini + RAG + phương án dự phòng)
 - [x] 🤖 Agentic AI Harness: đặt bàn qua chat, duyệt HITL, đặt cọc VietQR
 - [x] 🔑 Đăng nhập bằng Google (OAuth 2.0 + PKCE)
 - [x] ✨ Gợi ý món cá nhân hoá theo lịch sử của khách

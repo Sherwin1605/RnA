@@ -14,7 +14,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Chức_năng-24%2F24_PASS-00C853?style=flat-square" alt="24/24" />
-  <img src="https://img.shields.io/badge/TCX-28%2F28_PASS-00C853?style=flat-square" alt="28/28" />
+  <img src="https://img.shields.io/badge/TCX-39%2F39_PASS-00C853?style=flat-square" alt="39/39" />
   <img src="https://img.shields.io/badge/Bảo_mật-0_High%2FMedium%2FLow-00C853?style=flat-square" alt="Security" />
   <img src="https://img.shields.io/badge/axe--core-0_violation-00C853?style=flat-square" alt="axe" />
 </p>
@@ -75,7 +75,8 @@ tests/
 
 ### ✅ Chức năng
 - **24/24 PASS** ở bộ ca gốc; TC-17: DB và AI cùng trả **409.000 VND** qua menu live.
-- **28/28 PASS** ở bộ TCX bổ sung (giao diện, ảnh, đặt cọc, quản trị combo…).
+- **39/39 PASS** ở bộ TCX bổ sung (giao diện, ảnh, đặt cọc, quản trị combo…).
+- **40/40 PASS** ở bộ TCS (an toàn đặt bàn, tiền cọc, phân quyền) và **30/30 PASS** ở bộ TCO (tạo đơn, tải ảnh, đăng nhập, giới hạn AI).
 
 ### 🚦 Tải (30 kết nối / 90 giây)
 
