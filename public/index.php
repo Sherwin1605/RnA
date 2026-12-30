@@ -28,11 +28,13 @@ if (PageCache::isCacheableRequest()) {
 require __DIR__ . '/../app/bootstrap.php';
 
 use App\Controllers\AccountController;
+use App\Controllers\AiController;
 use App\Controllers\AuthController;
 use App\Controllers\BookingController;
 use App\Controllers\ComboController;
 use App\Controllers\HomeController;
 use App\Controllers\MenuController;
+use App\Controllers\Admin\AiApprovalController;
 use App\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Controllers\Admin\ComboController as AdminComboController;
 use App\Controllers\Admin\MenuController as AdminMenuController;
@@ -52,6 +54,9 @@ $router->get('/bookings/availability', [BookingController::class, 'availability'
 $router->post('/bookings', [BookingController::class, 'store']);
 $router->get('/bookings/{id}/pay', [BookingController::class, 'pay']);
 $router->post('/bookings/{id}/cancel', [BookingController::class, 'cancel']);
+
+$router->get('/ai', [AiController::class, 'index']);
+$router->get('/ai/history', [AiController::class, 'history']);
 
 $router->get('/login', [AuthController::class, 'login']);
 $router->post('/login', [AuthController::class, 'authenticate']);
@@ -81,5 +86,10 @@ $router->post('/admin/menu', [AdminMenuController::class, 'store']);
 $router->get('/admin/menu/{id}/edit', [AdminMenuController::class, 'edit']);
 $router->post('/admin/menu/{id}', [AdminMenuController::class, 'update']);
 $router->post('/admin/menu/{id}/toggle', [AdminMenuController::class, 'toggle']);
+
+$router->get('/admin/ai-approvals', [AiApprovalController::class, 'index']);
+$router->post('/admin/ai-approvals/sync-kb', [AiApprovalController::class, 'syncKb']);
+$router->post('/admin/ai-approvals/{id}/approve', [AiApprovalController::class, 'approve']);
+$router->post('/admin/ai-approvals/{id}/reject', [AiApprovalController::class, 'reject']);
 
 $router->dispatch((new Request())->method(), (new Request())->path());
