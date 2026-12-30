@@ -34,6 +34,7 @@ use App\Controllers\BookingController;
 use App\Controllers\ComboController;
 use App\Controllers\HomeController;
 use App\Controllers\MenuController;
+use App\Controllers\Admin\AiApprovalController;
 use App\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Controllers\Admin\ComboController as AdminComboController;
 use App\Controllers\Admin\MenuController as AdminMenuController;
@@ -85,5 +86,10 @@ $router->post('/admin/menu', [AdminMenuController::class, 'store']);
 $router->get('/admin/menu/{id}/edit', [AdminMenuController::class, 'edit']);
 $router->post('/admin/menu/{id}', [AdminMenuController::class, 'update']);
 $router->post('/admin/menu/{id}/toggle', [AdminMenuController::class, 'toggle']);
+
+$router->get('/admin/ai-approvals', [AiApprovalController::class, 'index']);
+$router->post('/admin/ai-approvals/sync-kb', [AiApprovalController::class, 'syncKb']);
+$router->post('/admin/ai-approvals/{id}/approve', [AiApprovalController::class, 'approve']);
+$router->post('/admin/ai-approvals/{id}/reject', [AiApprovalController::class, 'reject']);
 
 $router->dispatch((new Request())->method(), (new Request())->path());
